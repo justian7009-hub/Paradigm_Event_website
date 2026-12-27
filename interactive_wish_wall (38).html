@@ -1,0 +1,3316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Wish Wall</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- QRCode.js CDN for dynamic QR generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Lucide Icons for crisp UI icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      --wish-font: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      --wish-align: center;
+      --wish-justify: center;
+      --wish-items: center;
+      --frame-scale: 0.27;
+      --preview-scale: 0.96;
+      --wall-ratio: 15; /* 3120 / 208 = 15 : 1 */
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-body);
+      background-color: #090d16;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* ============================================================
+       SHARED: WISH BUBBLE BASE & GRADIENT FRAMES
+       ============================================================ */
+    .wish-bubble {
+      font-family: var(--wish-font);
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: var(--wish-justify, center);
+      align-items: var(--wish-items, center);
+      text-align: var(--wish-align, center);
+      box-sizing: border-box;
+      min-width: 240px;
+      max-width: 420px;
+      width: max-content;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      overflow: hidden;
+      color: #ffffff !important;
+      transform: scale(var(--frame-scale, 0.27));
+      transform-origin: center center;
+      box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.45);
+      transition: transform 0.22s ease;
+      z-index: 25;
+    }
+
+    .wish-text-group {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: inherit;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .wish-bubble .bubble-msg {
+      margin: 0;
+      width: 100%;
+      max-width: 100%;
+      font-size: 22px;
+      line-height: 1.28;
+      font-weight: 700;
+      color: #ffffff !important;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+      text-align: var(--wish-align, center);
+    }
+
+    .wish-bubble .bubble-author {
+      margin-top: 6px;
+      width: 100%;
+      max-width: 100%;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff !important;
+      opacity: 0.9;
+      line-height: 1.2;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      text-align: var(--wish-align, center);
+    }
+
+    /* 1. Pink Gradient Frame */
+    .shape-pink-gradient {
+      border-radius: 9999px;
+      padding: 1.05rem 2.1rem;
+      min-width: 270px;
+      max-width: 440px;
+      border: 3px solid transparent;
+      background-image:
+        linear-gradient(#060d2d, #060d2d),
+        linear-gradient(90deg, #38bdf8 0%, #22d3ee 16%, #f472b6 50%, #c084fc 80%, #818cf8 100%) !important;
+      background-origin: border-box !important;
+      background-clip: padding-box, border-box !important;
+      color: #ffffff !important;
+      box-shadow:
+        0 10px 28px -6px rgba(6, 13, 45, 0.72),
+        0 0 14px rgba(244, 114, 182, 0.35),
+        0 0 0 1px rgba(56, 189, 248, 0.2);
+    }
+
+    /* 2. Blue Gradient Frame */
+    .shape-blue-gradient {
+      border-radius: 9999px;
+      padding: 1.05rem 2.1rem;
+      min-width: 270px;
+      max-width: 440px;
+      border: 3px solid transparent;
+      background-image:
+        linear-gradient(#060d2d, #060d2d),
+        linear-gradient(90deg, #38bdf8 0%, #22d3ee 28%, #67e8f9 52%, #6366f1 84%, #818cf8 100%) !important;
+      background-origin: border-box !important;
+      background-clip: padding-box, border-box !important;
+      color: #ffffff !important;
+      box-shadow:
+        0 10px 28px -6px rgba(6, 13, 45, 0.72),
+        0 0 14px rgba(34, 211, 238, 0.35),
+        0 0 0 1px rgba(99, 102, 241, 0.2);
+    }
+
+    /* 3. Optional Custom Uploaded Frame */
+    .shape-custom {
+      position: relative;
+      border-radius: 0;
+      padding: 2.35rem 2.75rem;
+      min-width: 260px;
+      max-width: 390px;
+      width: 360px;
+      min-height: 210px;
+      background: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      border: none !important;
+      outline: none !important;
+      overflow: hidden;
+      isolation: isolate;
+      color: #ffffff !important;
+    }
+    .shape-custom .custom-frame-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      pointer-events: none;
+      z-index: 0;
+      background: transparent;
+    }
+    .shape-custom .bubble-msg,
+    .shape-custom .bubble-author {
+      position: relative;
+      z-index: 2;
+      max-width: 100%;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      color: #ffffff !important;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
+    }
+    .shape-custom .bubble-msg { -webkit-line-clamp: 4; }
+    .shape-custom .bubble-author { -webkit-line-clamp: 1; }
+
+    /* Preset Gradient Themes */
+    .theme-midnight {
+      background-image:
+        radial-gradient(at 15% 20%, rgba(99, 102, 241, 0.45) 0px, transparent 50%),
+        radial-gradient(at 85% 15%, rgba(236, 72, 153, 0.32) 0px, transparent 45%),
+        radial-gradient(at 50% 85%, rgba(14, 165, 233, 0.35) 0px, transparent 55%),
+        linear-gradient(135deg, #0b1021 0%, #161d36 50%, #0f172a 100%);
+    }
+    .theme-sunset {
+      background-image:
+        radial-gradient(at 20% 25%, rgba(251, 146, 60, 0.55) 0px, transparent 50%),
+        radial-gradient(at 80% 70%, rgba(244, 63, 94, 0.5) 0px, transparent 55%),
+        linear-gradient(135deg, #451a03 0%, #7c2d12 40%, #881337 100%);
+    }
+    .theme-pearl {
+      background-image:
+        radial-gradient(at 10% 10%, rgba(224, 242, 254, 0.9) 0px, transparent 55%),
+        radial-gradient(at 90% 20%, rgba(252, 231, 243, 0.85) 0px, transparent 50%),
+        radial-gradient(at 50% 90%, rgba(254, 243, 199, 0.8) 0px, transparent 55%),
+        linear-gradient(135deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%);
+    }
+    .theme-emerald {
+      background-image:
+        radial-gradient(at 15% 80%, rgba(16, 185, 129, 0.38) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(245, 158, 11, 0.28) 0px, transparent 45%),
+        linear-gradient(135deg, #022c22 0%, #064e3b 50%, #0f172a 100%);
+    }
+    .theme-royal {
+      background-image:
+        radial-gradient(at 30% 15%, rgba(56, 189, 248, 0.35) 0px, transparent 50%),
+        radial-gradient(at 75% 85%, rgba(168, 85, 247, 0.35) 0px, transparent 55%),
+        linear-gradient(135deg, #0a192f 0%, #1e1b4b 55%, #0f172a 100%);
+    }
+
+    /* ============================================================
+       WEB DISPLAY WALL (3120 × 208 Ratio = 15 : 1)
+       ============================================================ */
+    #wall-stage-wrapper {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: radial-gradient(circle at top, #151c2c 0%, #070a12 100%);
+    }
+
+    #wall-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: min(98vw, calc(92vh * 3120 / 208));
+      aspect-ratio: 3120 / 208;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      isolation: isolate;
+      box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      background-color: #0f172a;
+      transition: all 0.3s ease;
+    }
+
+    #wall-stage-wrapper:fullscreen,
+    #wall-stage-wrapper:-webkit-full-screen {
+      padding: 0;
+      background: #000;
+    }
+    #wall-stage-wrapper:fullscreen #wall-stage,
+    #wall-stage-wrapper:-webkit-full-screen #wall-stage {
+      max-width: min(100vw, calc(100vh * 3120 / 208));
+      max-height: 100vh;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    #wall-stage-wrapper.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      padding: 0;
+      background: #000;
+    }
+    #wall-stage-wrapper.is-fullscreen #wall-stage {
+      max-width: min(100vw, calc(100vh * 3120 / 208));
+      max-height: 100vh;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    #wall-stage-wrapper:fullscreen header,
+    #wall-stage-wrapper:fullscreen #qr-card,
+    #wall-stage-wrapper:fullscreen #wish-counter-badge,
+    #wall-stage-wrapper:fullscreen #settings-drawer,
+    #wall-stage-wrapper:-webkit-full-screen header,
+    #wall-stage-wrapper:-webkit-full-screen #qr-card,
+    #wall-stage-wrapper:-webkit-full-screen #wish-counter-badge,
+    #wall-stage-wrapper:-webkit-full-screen #settings-drawer,
+    #wall-stage-wrapper.is-fullscreen header,
+    #wall-stage-wrapper.is-fullscreen #qr-card,
+    #wall-stage-wrapper.is-fullscreen #wish-counter-badge,
+    #wall-stage-wrapper.is-fullscreen #settings-drawer {
+      display: none !important;
+    }
+
+    #wall-bg-layer {
+      position: absolute;
+      inset: -24px;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background-image 0.45s ease, filter 0.25s ease;
+      z-index: 0;
+    }
+
+    #wall-bg-video {
+      position: absolute;
+      inset: -24px;
+      width: calc(100% + 48px);
+      height: calc(100% + 48px);
+      object-fit: cover;
+      object-position: center;
+      pointer-events: none;
+      transition: filter 0.25s ease;
+      z-index: 0;
+    }
+
+    #wall-bg-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(10, 15, 30, 0.35);
+      transition: background-color 0.25s ease;
+      z-index: 1;
+    }
+
+    #wishes-lanes-container {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #wishes-vertical-container {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .vertical-item {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 25;
+      will-change: transform;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      transition: filter 0.2s ease, z-index 0s;
+    }
+
+    .vertical-item .wish-bubble {
+      transform-origin: left top;
+      flex-shrink: 0;
+      z-index: 25;
+    }
+
+    .vertical-item:hover {
+      z-index: 45 !important;
+      filter: brightness(1.06) drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
+    }
+
+    #wishes-grid-container {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      padding: 2.75rem 1rem 1.5rem;
+      overflow-y: auto;
+    }
+
+    #wishes-grid-inner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 1rem;
+    }
+
+    #wishes-grid-inner .wish-bubble {
+      transform: none;
+      zoom: var(--frame-scale, 0.27);
+      z-index: 25;
+      margin: 0;
+    }
+
+    .lane-item {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      z-index: 25;
+      will-change: transform;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      pointer-events: auto;
+      transition: filter 0.2s ease, z-index 0s;
+    }
+
+    .lane-item .wish-bubble {
+      transform-origin: left center;
+      flex-shrink: 0;
+      z-index: 25;
+    }
+
+    .lane-item:hover {
+      z-index: 45 !important;
+      filter: brightness(1.06) drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
+    }
+
+    /* ============================================================
+       MOBILE SUBMIT VIEW (1080 × 2400 Portrait Stage)
+       ============================================================ */
+    #view-submit {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #151c2c 0%, #070a12 100%);
+      padding: 0;
+    }
+
+    #mobile-stage {
+      position: relative;
+      width: 100vw;
+      max-width: 100vw;
+      min-height: 100dvh;
+      aspect-ratio: 1080 / 2400;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background-color: #0b1021;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 641px) {
+      #view-submit { padding: 16px; }
+      #mobile-stage {
+        max-width: 440px;
+        min-height: min(100dvh - 32px, 920px);
+        border-radius: 32px;
+        box-shadow: 0 32px 80px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      }
+    }
+
+    #mobile-bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @media (min-width: 641px) {
+      #mobile-bg-layer { position: absolute; }
+    }
+
+    #mobile-bg-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 15, 30, 0.35) 0%, rgba(10, 15, 30, 0.58) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+    @media (min-width: 641px) {
+      #mobile-bg-overlay { position: absolute; }
+    }
+
+    /* Full-screen Front Menu on Phone View */
+    #mobile-menu-screen {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      min-height: 100%;
+      width: 100%;
+      padding: 20px 18px 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 22% 24%, rgba(251, 191, 36, 0.22) 0%, transparent 38%),
+        radial-gradient(circle at 78% 22%, rgba(236, 72, 153, 0.24) 0%, transparent 40%),
+        radial-gradient(circle at 52% 16%, rgba(56, 189, 248, 0.2) 0%, transparent 42%),
+        linear-gradient(180deg, #050a1f 0%, #0a1438 42%, #131b42 74%, #070b1a 100%);
+      background-color: #0b1021;
+    }
+
+    #mobile-menu-default-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #mobile-menu-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center bottom;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #mobile-menu-hero-copy {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+      margin: auto 0;
+      padding: 12px 10px;
+      pointer-events: none;
+    }
+
+    .hero-eyebrow {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: #fde68a;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+      margin-bottom: 10px;
+    }
+
+    .hero-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 30px;
+      line-height: 1.12;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.72), 0 0 24px rgba(56, 189, 248, 0.35);
+      margin: 0;
+    }
+
+    .hero-year {
+      font-family: var(--font-display);
+      font-size: 46px;
+      line-height: 1.05;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      margin-top: 8px;
+      background: linear-gradient(90deg, #fef08a 0%, #f472b6 38%, #c084fc 68%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.6));
+    }
+
+    .hero-sub {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(224, 242, 254, 0.88);
+      margin-top: 8px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    #mobile-menu-screen::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(6, 10, 24, 0.22) 0%,
+        rgba(6, 10, 24, 0.05) 38%,
+        rgba(6, 10, 24, 0.58) 72%,
+        rgba(6, 10, 24, 0.9) 100%
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .menu-top-bar,
+    .menu-bottom-actions {
+      position: relative;
+      z-index: 4;
+    }
+
+    #mobile-menu-screen::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(6, 10, 24, 0.22) 0%,
+        rgba(6, 10, 24, 0.05) 38%,
+        rgba(6, 10, 24, 0.58) 72%,
+        rgba(6, 10, 24, 0.9) 100%
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .menu-top-bar,
+    .menu-bottom-actions {
+      position: relative;
+      z-index: 2;
+    }
+
+    .menu-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 32px;
+    }
+
+    .menu-bottom-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: auto;
+      padding-top: 24px;
+    }
+
+    .menu-cta-btn {
+      -webkit-tap-highlight-color: transparent;
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 18px;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    }
+    .menu-cta-btn:active {
+      transform: scale(0.975);
+    }
+
+    .menu-cta-itinerary {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(251, 191, 36, 0.6);
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.65), 0 0 18px rgba(251, 191, 36, 0.18);
+    }
+    .menu-cta-itinerary:hover {
+      background: rgba(30, 41, 59, 0.85);
+    }
+
+    .menu-cta-wish {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 14px 32px -8px rgba(99, 102, 241, 0.65), 0 0 22px rgba(236, 72, 153, 0.28);
+    }
+    .menu-cta-wish:hover {
+      filter: brightness(1.07);
+    }
+
+    .mobile-back-btn {
+      -webkit-tap-highlight-color: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+    .mobile-back-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .mobile-back-btn:active {
+      transform: scale(0.96);
+    }
+
+    .stage-content {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      padding: 24px 18px;
+      gap: 18px;
+    }
+
+    .stage-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #c7d2fe;
+      margin-bottom: 8px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #34d399;
+    }
+
+    .stage-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 26px;
+      line-height: 1.15;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .stage-subtitle {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    .mobile-wall-btn {
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .preview-box {
+      position: relative;
+      width: 100%;
+      min-height: 168px;
+      padding: 18px 12px;
+      border-radius: 18px;
+      background: rgba(2, 6, 23, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    #preview-bubble {
+      transform: scale(1.04);
+      transform-origin: center center;
+      max-width: 94%;
+    }
+
+    #preview-bubble .bubble-msg {
+      font-size: 24px;
+      line-height: 1.24;
+    }
+
+    #preview-bubble .bubble-author {
+      font-size: 14px;
+    }
+
+    #preview-bubble.shape-custom {
+      transform: scale(0.84);
+      min-height: 195px;
+    }
+
+    @media (max-width: 768px) {
+      .mobile-wall-btn { display: none !important; }
+      .preview-box {
+        min-height: 156px;
+        padding: 14px 10px;
+      }
+      #preview-bubble {
+        transform: scale(0.96);
+      }
+      #preview-bubble.shape-custom {
+        transform: scale(0.76);
+      }
+    }
+
+    .form-card {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      padding: 18px;
+    }
+
+    .field-group { margin-bottom: 15px; }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+    }
+    .field-optional { color: #94a3b8; font-weight: 400; }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 14px;
+      outline: none;
+    }
+    .select-input option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .text-input::placeholder { color: #94a3b8; }
+    .text-input:focus, .select-input:focus {
+      border-color: rgba(165, 180, 252, 0.8);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+    }
+
+    .shape-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .shape-btn {
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 15px;
+      padding: 11px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(248, 250, 252, 0.9);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .shape-btn:active { transform: scale(0.96); }
+    .shape-btn.is-active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.65) 0%, rgba(168, 85, 247, 0.58) 100%);
+      border-color: rgba(199, 210, 254, 0.9);
+      color: #ffffff;
+      box-shadow: 0 6px 18px -4px rgba(99, 102, 241, 0.55);
+    }
+
+    #submit-btn {
+      -webkit-tap-highlight-color: transparent;
+      width: 100%;
+      padding: 14px 16px;
+      margin-top: 4px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #a855f7 100%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 28px -8px rgba(99, 102, 241, 0.68);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+    #submit-btn:hover { filter: brightness(1.07); }
+    #submit-btn:active { transform: scale(0.975); }
+
+    .footer-note {
+      text-align: center;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.55);
+      margin: 0;
+    }
+
+    .hidden { display: none !important; }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.25); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.45); }
+  </style>
+</head>
+<body>
+
+  <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- VIEW 1: WEB / PC DISPLAY WALL -->
+  <main id="view-wall" class="block">
+    <div id="wall-stage-wrapper">
+      <div id="wall-stage">
+        <div id="wall-bg-layer" class="theme-midnight"></div>
+        <video id="wall-bg-video" class="hidden" autoplay loop muted playsinline preload="auto"></video>
+        <div id="wall-bg-overlay"></div>
+
+        <header class="relative z-40 flex items-start justify-between p-2 sm:p-3 pointer-events-none shrink-0">
+          <div class="pointer-events-auto">
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[10px] font-medium tracking-wide text-white/90">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="wall-title-display" class="font-bold">Wishes &amp; Memories</span>
+              <span class="text-white/40">•</span>
+              <span class="text-white/75">3120 × 208</span>
+            </div>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1.5">
+            <button onclick="switchView('submit', true)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold transition shadow-lg">
+              <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Phone View</span>
+            </button>
+
+            <button id="btn-toggle-layout" onclick="toggleLayoutMode()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold transition shadow-lg">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+              <span id="layout-mode-label" class="hidden sm:inline">Grid View</span>
+            </button>
+
+            <button id="btn-toggle-vertical" onclick="toggleVerticalMode()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold transition shadow-lg">
+              <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+              <span id="vertical-mode-label" class="hidden sm:inline">Rise Mode</span>
+            </button>
+
+            <button onclick="toggleQRCard()" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white transition shadow-lg">
+              <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+            </button>
+
+            <button onclick="toggleFullscreen()" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white transition shadow-lg">
+              <i data-lucide="maximize" class="w-3.5 h-3.5"></i>
+            </button>
+
+            <button onclick="toggleSettingsDrawer()" class="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/25 text-white transition shadow-lg">
+              <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </header>
+
+        <div id="wishes-lanes-container"></div>
+
+        <div id="wishes-vertical-container" class="hidden"></div>
+
+        <div id="wishes-grid-container" class="hidden custom-scroll">
+          <div id="wishes-grid-inner"></div>
+        </div>
+
+        <aside id="qr-card" class="absolute bottom-2 right-2 z-[35] bg-white/95 text-slate-900 p-1.5 rounded-lg shadow-2xl border border-white flex items-center gap-1.5 transition-all duration-300">
+          <div id="qrcode-box" class="bg-white p-0.5 rounded border border-slate-200 shadow-inner flex items-center justify-center"></div>
+          <div class="flex flex-col gap-0.5 pr-0.5">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-0.5 leading-none">
+              <i data-lucide="scan-line" class="w-2.5 h-2.5"></i> Scan
+            </span>
+            <button onclick="copySubmitLink()" class="py-0.5 px-1.5 rounded bg-slate-900 hover:bg-indigo-600 text-white text-[9px] font-semibold flex items-center gap-0.5 transition">
+              <i data-lucide="copy" class="w-2.5 h-2.5"></i> Copy
+            </button>
+            <button onclick="toggleQRCard()" class="text-[8px] text-slate-400 hover:text-slate-700 text-left leading-none">Hide</button>
+          </div>
+        </aside>
+
+        <div id="wish-counter-badge" class="absolute bottom-2 left-2 z-[35] inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[10px] font-medium text-white/90">
+          <i data-lucide="message-square-heart" class="w-3 h-3 text-rose-400"></i>
+          <span id="wish-count-text">0 on screen (unlimited)</span>
+          <span id="sync-badge" class="ml-1 text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Live</span>
+        </div>
+
+        <!-- PC Host Settings Drawer -->
+        <div id="settings-drawer" class="hidden fixed top-0 right-0 h-full w-full sm:w-[370px] z-50 bg-slate-950/92 backdrop-blur-xl border-l border-white/15 text-white p-5 overflow-y-auto custom-scroll shadow-2xl">
+          <div class="flex items-center justify-between pb-4 border-b border-white/10">
+            <div>
+              <h2 class="text-base font-bold flex items-center gap-2" style="font-family: var(--font-display);">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-400"></i>
+                PC Host Settings
+              </h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">Font Templates, Presets &amp; Frame</p>
+            </div>
+            <button onclick="toggleSettingsDrawer()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="space-y-5 mt-5">
+            <!-- Burst Spawn Rate, Speed & Overlap Controls -->
+            <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <label for="input-allow-overlap" class="text-xs font-semibold text-emerald-200 cursor-pointer">Allow Wish Overlap</label>
+                <input id="input-allow-overlap" type="checkbox" checked onchange="updateAllowOverlap(this.checked)" class="w-4 h-4 accent-emerald-400 cursor-pointer" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-emerald-200 font-semibold">Overlap Spacing</span>
+                  <span id="overlap-gap-val" class="text-emerald-300 font-semibold">8px</span>
+                </div>
+                <input id="input-overlap-gap" type="range" min="-60" max="24" value="8" oninput="updateOverlapGap(this.value)" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-emerald-200 font-semibold">Movement Speed</span>
+                  <span id="wish-speed-val" class="text-emerald-300 font-semibold">110 px/s</span>
+                </div>
+                <input id="input-wish-speed" type="range" min="20" max="300" value="110" oninput="updateWishSpeed(this.value)" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs">
+                  <span class="text-emerald-200 font-semibold">Spawn Burst Size</span>
+                  <span id="burst-size-val" class="text-emerald-300 font-semibold">6 / wave</span>
+                </div>
+                <input id="input-burst-size" type="range" min="2" max="16" value="6" oninput="updateBurstSize(this.value)" class="w-full accent-emerald-400" />
+                <p class="text-[10px] text-slate-300 mt-1">Overlap blockers removed — up to 2,000 wishes can flow and overlap freely across the screen.</p>
+              </div>
+            </div>
+
+            <!-- Event Itinerary Image Upload (PC Only) -->
+            <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
+                  <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-amber-300"></i>
+                  Event Itinerary Image (PC Only)
+                </label>
+                <button type="button" onclick="resetItineraryImage()" class="text-[10px] font-semibold text-amber-300 hover:text-amber-200 underline">Remove / Reset</button>
+              </div>
+              <label for="itinerary-file-input" class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-amber-300/45 hover:border-amber-300 bg-white/5 hover:bg-white/10 cursor-pointer transition text-xs font-medium text-white/90">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-amber-300"></i>
+                <span>Upload Event Itinerary Image</span>
+                <input id="itinerary-file-input" type="file" accept="image/*" class="hidden" onchange="handleItineraryUpload(event)" />
+              </label>
+              <div id="itinerary-pc-preview-wrap" class="hidden rounded-xl overflow-hidden border border-white/15 bg-black/40 p-1">
+                <img id="itinerary-pc-thumb" src="" alt="Event Itinerary Thumbnail" class="w-full max-h-40 object-contain rounded-lg" />
+              </div>
+              <p id="itinerary-status-text" class="text-[10px] text-slate-400">No itinerary image uploaded yet. Upload here to display on the phone Event Itinerary screen.</p>
+            </div>
+
+            <!-- Menu Background Image Upload (PC Only) -->
+            <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-400/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
+                  <i data-lucide="wallpaper" class="w-3.5 h-3.5 text-sky-300"></i>
+                  Menu Background Image (PC Only)
+                </label>
+                <button type="button" onclick="resetMenuBgImage()" class="text-[10px] font-semibold text-sky-300 hover:text-sky-200 underline">Reset to Default</button>
+              </div>
+              <label for="menu-bg-file-input" class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-sky-300/45 hover:border-sky-300 bg-white/5 hover:bg-white/10 cursor-pointer transition text-xs font-medium text-white/90">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-sky-300"></i>
+                <span>Upload Menu Background Image</span>
+                <input id="menu-bg-file-input" type="file" accept="image/*" class="hidden" onchange="handleMenuBgUpload(event)" />
+              </label>
+              <div id="menu-bg-pc-preview-wrap" class="hidden rounded-xl overflow-hidden border border-white/15 bg-black/40 p-1">
+                <img id="menu-bg-pc-thumb" src="" alt="Menu Background Thumbnail" class="w-full max-h-40 object-contain rounded-lg" />
+              </div>
+              <p id="menu-bg-status-text" class="text-[10px] text-slate-400">Using built-in NYE 2027 Waterfront artwork. Upload your image (e.g., Gemini_Generated_Image 0.jpg) to replace it.</p>
+            </div>
+
+            <!-- Templates -->
+            <div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-indigo-200 flex items-center gap-1.5">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-indigo-300"></i>
+                  Wish Template &amp; Font (PC Only)
+                </label>
+                <button type="button" onclick="resetWordTemplate()" class="text-[10px] font-semibold text-indigo-300 hover:text-indigo-200 underline">Reset</button>
+              </div>
+              <input id="input-template-name" type="text" maxlength="36" class="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400" placeholder="Template name (e.g., Gala Serif)" />
+              <textarea id="input-text-template" rows="2" oninput="updateTemplateText(this.value)" class="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400" placeholder='Type template, e.g. "{wish}" — {name}'></textarea>
+              <div>
+                <label class="block text-[11px] font-semibold text-indigo-200 mb-1">Wish Font</label>
+                <select id="select-wish-font" onchange="updateWishFont(this.value)" class="select-input text-xs py-2">
+                  <option value="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif">Plus Jakarta Sans (Modern)</option>
+                  <option value="'Inter', 'Inter', system-ui, sans-serif">Inter (Clean Sans)</option>
+                  <option value="'Playfair Display', Georgia, serif">Playfair Display (Editorial Serif)</option>
+                  <option value="'Caveat', cursive">Caveat (Handwritten)</option>
+                  <option value="'Space Mono', monospace">Space Mono (Typewriter)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-indigo-200 mb-1">Horizontal Align</label>
+                  <select id="select-font-align" onchange="updateFontLocation(this.value, null)" class="select-input text-xs py-2">
+                    <option value="left">Left</option>
+                    <option value="center" selected>Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-indigo-200 mb-1">Vertical Position</label>
+                  <select id="select-font-valign" onchange="updateFontLocation(null, this.value)" class="select-input text-xs py-2">
+                    <option value="top">Top</option>
+                    <option value="middle" selected>Middle</option>
+                    <option value="bottom">Bottom</option>
+                  </select>
+                </div>
+              </div>
+              <button type="button" onclick="saveNewFontTemplate()" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition shadow-md">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                Save as New Font Template
+              </button>
+              <div id="saved-templates-list" class="space-y-1.5 max-h-36 overflow-y-auto custom-scroll pr-1"></div>
+              <p id="template-status-text" class="text-[10px] text-slate-400">Active template loaded</p>
+            </div>
+
+            <!-- Wish Presets -->
+            <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                  <i data-lucide="list-checks" class="w-3.5 h-3.5 text-amber-300"></i>
+                  Wish Presets (PC Only)
+                </label>
+                <span id="preset-count" class="text-[10px] text-slate-400">0 presets</span>
+              </div>
+              <div id="manage-presets-list" class="max-h-44 overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+              <div class="flex gap-2">
+                <button type="button" onclick="sendDemoPresets()" class="flex-1 py-1.5 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-[11px] font-semibold text-amber-200 flex items-center justify-center gap-1 transition">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  Demo (1,000)
+                </button>
+                <button type="button" onclick="spamWishes()" class="flex-1 py-1.5 px-2.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-[11px] font-semibold text-rose-200 flex items-center justify-center gap-1 transition">
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                  Spam
+                </button>
+              </div>
+              <button type="button" onclick="restoreDefaultPresets()" class="w-full py-1.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition">
+                Restore Defaults
+              </button>
+            </div>
+
+            <!-- Frames -->
+            <div class="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-400/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-purple-200 flex items-center gap-1.5">
+                  <i data-lucide="frame" class="w-3.5 h-3.5 text-purple-300"></i>
+                  Frames &amp; Custom Upload (PC Only)
+                </label>
+                <button type="button" onclick="resetCustomFrame()" class="text-[10px] font-semibold text-purple-300 hover:text-purple-200 underline">Remove Custom</button>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-purple-200 font-medium">Frame Size</span>
+                  <span id="frame-scale-val" class="text-purple-300 font-semibold">27%</span>
+                </div>
+                <input id="input-frame-scale" type="range" min="15" max="150" value="27" oninput="updateFrameScale(this.value)" class="w-full accent-purple-400" />
+              </div>
+              <input id="input-frame-name" type="text" maxlength="24" oninput="updateCustomFrameName(this.value)" class="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400" placeholder="Frame name (e.g., Golden Crest)" />
+              <label for="frame-file-input" class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-purple-300/40 hover:border-purple-300 bg-white/5 hover:bg-white/10 cursor-pointer transition text-xs font-medium text-white/90">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-purple-300"></i>
+                <span>Upload Transparent PNG/SVG Frame</span>
+                <input id="frame-file-input" type="file" accept="image/png,image/svg+xml,image/webp,image/*" class="hidden" onchange="handleFrameUpload(event)" />
+              </label>
+              <p id="frame-status-text" class="text-[10px] text-slate-400">No custom frame uploaded (using Pink &amp; Blue Gradient frames)</p>
+              <div class="pt-2 border-t border-purple-400/20 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-purple-200">Active Frames (Delete Unwanted)</span>
+                  <span id="frame-count" class="text-[10px] text-slate-400">0 active</span>
+                </div>
+                <div id="manage-frames-list" class="grid grid-cols-2 gap-1.5"></div>
+                <button type="button" onclick="restoreDefaultFrames()" class="w-full py-1.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition">
+                  Restore Default Frames
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Wall Title</label>
+              <input id="input-wall-title" type="text" value="Wishes & Memories" oninput="updateWallTitle(this.value)" class="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-slate-400" />
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                  <i data-lucide="qr-code" class="w-3.5 h-3.5 text-indigo-400"></i>
+                  Sharing QR Code
+                </label>
+                <button type="button" onclick="resetQRCode()" class="text-[10px] font-semibold text-indigo-300 hover:text-indigo-200 underline">Reset</button>
+              </div>
+              <div class="flex gap-2">
+                <input id="input-qr-url" type="url" placeholder="https://example.com/wish" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400" />
+                <button type="button" onclick="applyCustomQRUrl()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold transition shrink-0">Set</button>
+              </div>
+              <label for="qr-file-input" class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl border border-dashed border-white/25 hover:border-indigo-400 bg-white/5 hover:bg-white/10 cursor-pointer transition text-xs font-medium text-white/90">
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-indigo-300"></i>
+                <span>Upload Custom QR Image</span>
+                <input id="qr-file-input" type="file" accept="image/*" class="hidden" onchange="handleQRUpload(event)" />
+              </label>
+              <p id="qr-status-text" class="text-[10px] text-slate-400 break-all">Using default #submit link</p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-xs font-semibold text-slate-300">Upload Background Video (MP4)</label>
+                <button type="button" onclick="clearBgVideo()" class="text-[10px] font-semibold text-indigo-300 hover:text-indigo-200 underline">Clear Video</button>
+              </div>
+              <label for="bg-file-input" class="flex flex-col items-center justify-center w-full h-24 rounded-xl border-2 border-dashed border-indigo-300/35 hover:border-indigo-400 bg-white/5 hover:bg-white/10 cursor-pointer transition text-center px-3">
+                <i data-lucide="film" class="w-6 h-6 text-indigo-300 mb-1"></i>
+                <span class="text-xs font-medium text-white/90">Click to choose MP4 video</span>
+                <input id="bg-file-input" type="file" accept="video/mp4" class="hidden" onchange="handleBgVideoUpload(event)" />
+              </label>
+              <p id="bg-video-status" class="text-[10px] text-slate-400 mt-1 truncate">No MP4 background active</p>
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-white/10">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-medium">Background Dimmer</span>
+                  <span id="dimmer-val" class="text-indigo-300 font-semibold">35%</span>
+                </div>
+                <input type="range" min="0" max="80" value="35" oninput="updateDimmer(this.value)" class="w-full accent-indigo-500" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-medium">Background Blur</span>
+                  <span id="blur-val" class="text-indigo-300 font-semibold">0px</span>
+                </div>
+                <input type="range" min="0" max="20" value="0" oninput="updateBlur(this.value)" class="w-full accent-indigo-500" />
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-300">Manage Wishes</label>
+                <span id="manage-count" class="text-[10px] text-slate-400">0 total</span>
+              </div>
+              <div id="manage-wishes-list" class="max-h-48 overflow-y-auto custom-scroll space-y-2 pr-1"></div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 space-y-2">
+              <button onclick="seedSampleWishes(true)" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
+                Add Sample Wishes
+              </button>
+              <button onclick="clearAllWishes()" class="w-full py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                Clear All Wishes
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 2: PHONE SUBMIT VIEW -->
+  <main id="view-submit" class="hidden">
+    <div id="mobile-stage" class="custom-scroll">
+      <div id="mobile-bg-layer" class="theme-midnight"></div>
+      <div id="mobile-bg-overlay"></div>
+
+      <!-- SCREEN 2A: PHONE FRONT MENU -->
+      <section id="mobile-menu-screen">
+        <!-- Built-in NYE 2027 Waterfront Artwork (always visible if no custom image is uploaded) -->
+        <div id="mobile-menu-default-art" aria-hidden="true">
+          <svg viewBox="0 0 430 932" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#04081a" />
+                <stop offset="48%" stop-color="#0b153c" />
+                <stop offset="76%" stop-color="#171f4b" />
+                <stop offset="100%" stop-color="#050918" />
+              </linearGradient>
+              <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0f1f4a" />
+                <stop offset="50%" stop-color="#08122d" />
+                <stop offset="100%" stop-color="#040712" />
+              </linearGradient>
+              <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0.95" />
+                <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="glowPink" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#f9a8d4" stop-opacity="0.95" />
+                <stop offset="45%" stop-color="#ec4899" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#ec4899" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#a5f3fc" stop-opacity="0.9" />
+                <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <!-- Sky -->
+            <rect width="430" height="932" fill="url(#skyGrad)" />
+
+            <!-- Twinkling Stars -->
+            <g fill="#ffffff" opacity="0.75">
+              <circle cx="38" cy="64" r="1.4" />
+              <circle cx="92" cy="40" r="1.1" />
+              <circle cx="154" cy="78" r="1.6" />
+              <circle cx="220" cy="46" r="1.2" />
+              <circle cx="288" cy="62" r="1.5" />
+              <circle cx="352" cy="36" r="1.3" />
+              <circle cx="394" cy="88" r="1.5" />
+              <circle cx="62" cy="142" r="1.2" />
+              <circle cx="192" cy="134" r="1.1" />
+              <circle cx="318" cy="148" r="1.4" />
+              <circle cx="44" cy="312" r="1.2" />
+              <circle cx="386" cy="296" r="1.3" />
+              <circle cx="264" cy="256" r="1.1" />
+              <circle cx="122" cy="264" r="1.2" />
+              <circle cx="28" cy="442" r="1.1" />
+              <circle cx="404" cy="418" r="1.2" />
+            </g>
+
+            <!-- Firework Burst 1: Gold (Left) -->
+            <g transform="translate(105, 195)">
+              <circle r="72" fill="url(#glowGold)" />
+              <g stroke="#fde047" stroke-width="2" stroke-linecap="round" opacity="0.9">
+                <line x1="0" y1="-10" x2="0" y2="-66" />
+                <line x1="0" y1="10" x2="0" y2="62" />
+                <line x1="-10" y1="0" x2="-64" y2="0" />
+                <line x1="10" y1="0" x2="64" y2="0" />
+                <line x1="-8" y1="-8" x2="-46" y2="-46" />
+                <line x1="8" y1="-8" x2="46" y2="-46" />
+                <line x1="-8" y1="8" x2="-46" y2="46" />
+                <line x1="8" y1="8" x2="46" y2="46" />
+                <line x1="-5" y1="-11" x2="-26" y2="-60" stroke="#fef08a" stroke-width="1.4" />
+                <line x1="5" y1="-11" x2="26" y2="-60" stroke="#fef08a" stroke-width="1.4" />
+                <line x1="-11" y1="-5" x2="-58" y2="-24" stroke="#fbbf24" stroke-width="1.4" />
+                <line x1="11" y1="-5" x2="58" y2="-24" stroke="#fbbf24" stroke-width="1.4" />
+                <line x1="-11" y1="5" x2="-58" y2="24" stroke="#fbbf24" stroke-width="1.4" />
+                <line x1="11" y1="5" x2="58" y2="24" stroke="#fbbf24" stroke-width="1.4" />
+              </g>
+            </g>
+
+            <!-- Firework Burst 2: Pink/Purple (Right) -->
+            <g transform="translate(322, 168)">
+              <circle r="78" fill="url(#glowPink)" />
+              <g stroke="#f472b6" stroke-width="2" stroke-linecap="round" opacity="0.9">
+                <line x1="0" y1="-12" x2="0" y2="-70" />
+                <line x1="0" y1="12" x2="0" y2="66" />
+                <line x1="-12" y1="0" x2="-68" y2="0" />
+                <line x1="12" y1="0" x2="68" y2="0" />
+                <line x1="-9" y1="-9" x2="-50" y2="-50" stroke="#c084fc" />
+                <line x1="9" y1="-9" x2="50" y2="-50" stroke="#c084fc" />
+                <line x1="-9" y1="9" x2="-50" y2="50" stroke="#c084fc" />
+                <line x1="9" y1="9" x2="50" y2="50" stroke="#c084fc" />
+                <line x1="-4" y1="-12" x2="-24" y2="-64" stroke="#fbcfe8" stroke-width="1.4" />
+                <line x1="4" y1="-12" x2="24" y2="-64" stroke="#fbcfe8" stroke-width="1.4" />
+                <line x1="-12" y1="-4" x2="-62" y2="-22" stroke="#f9a8d4" stroke-width="1.4" />
+                <line x1="12" y1="-4" x2="62" y2="-22" stroke="#f9a8d4" stroke-width="1.4" />
+              </g>
+            </g>
+
+            <!-- Firework Burst 3: Cyan (Center-Top) -->
+            <g transform="translate(222, 118)">
+              <circle r="54" fill="url(#glowCyan)" />
+              <g stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.85">
+                <line x1="0" y1="-8" x2="0" y2="-48" />
+                <line x1="0" y1="8" x2="0" y2="48" />
+                <line x1="-8" y1="0" x2="-48" y2="0" />
+                <line x1="8" y1="0" x2="48" y2="0" />
+                <line x1="-6" y1="-6" x2="-34" y2="-34" stroke="#a5f3fc" />
+                <line x1="6" y1="-6" x2="34" y2="-34" stroke="#a5f3fc" />
+                <line x1="-6" y1="6" x2="-34" y2="34" stroke="#a5f3fc" />
+                <line x1="6" y1="6" x2="34" y2="34" stroke="#a5f3fc" />
+              </g>
+            </g>
+
+            <!-- Waterfront Skyline Silhouette -->
+            <path d="M0 680 L28 680 L28 638 L52 638 L52 664 L78 664 L78 608 L108 608 L108 652 L134 652 L134 624 L168 624 L168 672 L202 672 L202 598 L234 598 L234 646 L262 646 L262 616 L296 616 L296 662 L328 662 L328 604 L362 604 L362 648 L392 648 L392 630 L430 630 L430 704 L0 704 Z" fill="#060c22" />
+
+            <!-- Waterfront Lights -->
+            <g opacity="0.85">
+              <rect x="88" y="622" width="4" height="4" fill="#fde047" />
+              <rect x="96" y="622" width="4" height="4" fill="#38bdf8" />
+              <rect x="88" y="634" width="4" height="4" fill="#f472b6" />
+              <rect x="212" y="614" width="4" height="4" fill="#fde047" />
+              <rect x="220" y="624" width="4" height="4" fill="#a5f3fc" />
+              <rect x="272" y="630" width="4" height="4" fill="#fbbf24" />
+              <rect x="338" y="618" width="4" height="4" fill="#f472b6" />
+              <rect x="348" y="630" width="4" height="4" fill="#fde047" />
+              <rect x="148" y="638" width="4" height="4" fill="#38bdf8" />
+            </g>
+
+            <!-- Water Surface -->
+            <rect x="0" y="704" width="430" height="228" fill="url(#waterGrad)" />
+
+            <!-- Glowing Horizon Line -->
+            <line x1="0" y1="704" x2="430" y2="704" stroke="#38bdf8" stroke-width="1.5" opacity="0.45" />
+
+            <!-- Water Reflections -->
+            <g opacity="0.35">
+              <ellipse cx="105" cy="744" rx="52" ry="6" fill="#fbbf24" />
+              <ellipse cx="105" cy="772" rx="34" ry="4" fill="#fde047" />
+              <ellipse cx="322" cy="738" rx="58" ry="6" fill="#ec4899" />
+              <ellipse cx="322" cy="766" rx="38" ry="4" fill="#c084fc" />
+              <ellipse cx="222" cy="754" rx="46" ry="5" fill="#38bdf8" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Optional Custom Uploaded Menu Background Image -->
+        <img id="mobile-menu-bg-img" src="Gemini_Generated_Image.jpeg" alt="Waterfront Fireworks Menu Background" onerror="this.classList.add('hidden')" />
+
+        <div class="menu-top-bar">
+          <button type="button" onclick="switchView('wall', true)" class="mobile-wall-btn">
+            <i data-lucide="tv" style="width:14px;height:14px;"></i>
+            View Wall
+          </button>
+        </div>
+
+        <!-- Built-in Hero Typography (hidden automatically when a custom image is uploaded) -->
+        <div id="mobile-menu-hero-copy">
+          <div class="hero-eyebrow">New Year's Eve</div>
+          <h1 class="hero-title">Welcome to the Celebration</h1>
+          <div class="hero-sub">By The Water</div>
+          <div class="hero-year">2027</div>
+        </div>
+
+        <div class="menu-bottom-actions">
+          <button type="button" onclick="showMobileScreen('itinerary')" class="menu-cta-btn menu-cta-itinerary">
+            <i data-lucide="calendar-days" style="width:18px;height:18px;color:#fbbf24;"></i>
+            Event Itinerary
+          </button>
+
+          <button type="button" onclick="showMobileScreen('wish')" class="menu-cta-btn menu-cta-wish">
+            <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+            Wish Creation
+          </button>
+        </div>
+      </section>
+
+      <!-- SCREEN 2B: EVENT ITINERARY (READ-ONLY ON PHONE) -->
+      <section id="mobile-itinerary-screen" class="stage-content hidden">
+        <header class="stage-header">
+          <div>
+            <button type="button" onclick="showMobileScreen('menu')" class="mobile-back-btn" style="margin-bottom:10px;">
+              <i data-lucide="arrow-left" style="width:13px;height:13px;"></i>
+              Back to Menu
+            </button>
+            <h1 class="stage-title">Event Itinerary</h1>
+            <p class="stage-subtitle">Waterfront New Year's Eve 2027 Schedule</p>
+          </div>
+          <button type="button" onclick="switchView('wall', true)" class="mobile-wall-btn">
+            <i data-lucide="tv" style="width:14px;height:14px;"></i>
+            View Wall
+          </button>
+        </header>
+
+        <div class="form-card" style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:12px;">
+          <div id="itinerary-image-container" class="w-full overflow-y-auto custom-scroll hidden" style="max-height: 70dvh;">
+            <img id="itinerary-display-img" src="" alt="Event Itinerary" class="w-full h-auto rounded-2xl object-contain block" />
+          </div>
+
+          <div id="itinerary-placeholder" class="w-full py-12 px-5 text-center rounded-2xl border border-dashed border-white/20 bg-slate-900/40">
+            <div style="width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.35);display:flex;align-items:center;justify-content:center;">
+              <i data-lucide="calendar-clock" style="width:26px;height:26px;color:#fbbf24;"></i>
+            </div>
+            <h2 style="margin:0 0 6px;font-family:var(--font-display);font-size:16px;font-weight:700;color:#fff;">Itinerary Coming Soon</h2>
+            <p style="margin:0;font-size:12px;line-height:1.5;color:rgba(226,232,240,0.75);">
+              The event itinerary image will appear here once uploaded from the PC Host Settings.
+            </p>
+          </div>
+        </div>
+
+        <p class="footer-note">The Waterfront Shoppes • 2027 Celebration ✨</p>
+      </section>
+
+      <!-- SCREEN 2C: WISH CREATION FORM -->
+      <div id="mobile-wish-screen" class="stage-content hidden">
+        <header class="stage-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <button type="button" onclick="showMobileScreen('menu')" class="mobile-back-btn">
+                <i data-lucide="arrow-left" style="width:13px;height:13px;"></i>
+                Back to Menu
+              </button>
+              <div class="live-pill" style="margin-bottom:0;">
+                <span class="live-dot"></span>
+                <span>Preset Wish &amp; Frame</span>
+              </div>
+            </div>
+            <h1 class="stage-title">Share Your Wish</h1>
+            <p class="stage-subtitle">Pick a preset wish, font &amp; frame</p>
+          </div>
+          <button type="button" onclick="switchView('wall', true)" class="mobile-wall-btn">
+            <i data-lucide="tv" style="width:14px;height:14px;"></i>
+            View Wall
+          </button>
+        </header>
+
+        <section class="form-card">
+          <div class="preview-box">
+            <div id="preview-bubble" class="wish-bubble shape-pink-gradient">
+              <div id="preview-text-group" class="wish-text-group">
+                <p id="preview-message" class="bubble-msg"></p>
+                <span id="preview-author" class="bubble-author"></span>
+              </div>
+            </div>
+          </div>
+
+          <form id="wish-form" onsubmit="submitWish(event)">
+            <div class="field-group">
+              <label class="field-label" for="preset-wish-select">Choose a Preset Line</label>
+              <select id="preset-wish-select" class="select-input" onchange="updateLivePreview()"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="phone-font-select">Change Font</label>
+              <select id="phone-font-select" class="select-input" onchange="selectPhoneFont(this.value)">
+                <option value="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif">Plus Jakarta Sans (Modern)</option>
+                <option value="'Inter', 'Inter', system-ui, sans-serif">Inter (Clean Sans)</option>
+                <option value="'Playfair Display', Georgia, serif">Playfair Display (Editorial Serif)</option>
+                <option value="'Caveat', cursive">Caveat (Handwritten)</option>
+                <option value="'Space Mono', monospace">Space Mono (Typewriter)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="wish-author-input">
+                Your Name <span class="field-optional">(optional)</span>
+              </label>
+              <input id="wish-author-input" class="text-input" type="text" maxlength="32" placeholder="e.g., Sarah & Dan" oninput="updateLivePreview()" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Change Frame</label>
+              <div id="shape-picker" class="shape-grid">
+                <button type="button" data-shape="shape-pink-gradient" onclick="selectShape('shape-pink-gradient')" class="shape-btn is-active">Option 1</button>
+                <button type="button" data-shape="shape-blue-gradient" onclick="selectShape('shape-blue-gradient')" class="shape-btn">Option 2</button>
+                <button type="button" id="btn-custom-frame" data-shape="shape-custom" onclick="selectShape('shape-custom')" class="shape-btn hidden">Custom</button>
+              </div>
+            </div>
+
+            <button id="submit-btn" type="submit">
+              <i data-lucide="send" style="width:16px;height:16px;"></i>
+              Send Wish to Screen
+            </button>
+          </form>
+        </section>
+
+        <p class="footer-note">Unlimited wishes on screen ✨</p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const QR_STORAGE_KEY = 'wish_wall_custom_qr_v1';
+    const TEMPLATE_STORAGE_KEY = 'wish_wall_text_template_v1';
+    const SAVED_TEMPLATES_KEY = 'wish_wall_saved_templates_v1';
+    const FRAME_STORAGE_KEY = 'wish_wall_custom_frame_v1';
+    const FRAME_NAME_STORAGE_KEY = 'wish_wall_custom_frame_name_v1';
+    const FRAME_SCALE_STORAGE_KEY = 'wish_wall_frame_scale_v3';
+    const ENABLED_FRAMES_KEY = 'wish_wall_enabled_frames_v3';
+    const FONT_STORAGE_KEY = 'wish_wall_font_v1';
+    const FONT_LOC_STORAGE_KEY = 'wish_wall_font_location_v1';
+    const PRESET_STORAGE_KEY = 'wish_wall_presets_v3';
+    const BURST_SIZE_STORAGE_KEY = 'wish_wall_burst_size_v1';
+    const WISH_SPEED_STORAGE_KEY = 'wish_wall_speed_v1';
+    const ALLOW_OVERLAP_STORAGE_KEY = 'wish_wall_allow_overlap_v1';
+    const OVERLAP_GAP_STORAGE_KEY = 'wish_wall_overlap_gap_v1';
+    const ITINERARY_STORAGE_KEY = 'wish_wall_itinerary_image_v1';
+    const MENU_BG_STORAGE_KEY = 'wish_wall_menu_bg_image_v1';
+    const DEFAULT_TEMPLATE = '{wish}';
+    const DEFAULT_FONT = "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
+    const DEFAULT_CUSTOM_FRAME_NAME = 'Custom Frame';
+    const MOBILE_BREAKPOINT = 768;
+
+    const DEFAULT_FRAMES = [
+      { id: 'shape-pink-gradient', label: 'Pink Gradient' },
+      { id: 'shape-blue-gradient', label: 'Blue Gradient' }
+    ];
+
+    const FONT_LABELS = {
+      "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif": 'Plus Jakarta Sans',
+      "'Inter', 'Inter', system-ui, sans-serif": 'Inter',
+      "'Playfair Display', Georgia, serif": 'Playfair Display',
+      "'Caveat', cursive": 'Caveat',
+      "'Space Mono', monospace": 'Space Mono'
+    };
+
+    const FONT_POOL = Object.keys(FONT_LABELS);
+
+    const DEFAULT_PRESET_WISH_LINES = [
+      "Happy New Year! 🎉✨",
+      "Cheers to 2027! 🥂🎊",
+      "Selamat Tahun Baru ! 🎆✨",
+      "Semoga sihat dan bahagia ! 🌿💛",
+      "Miss you 2026 ! 🥹💫",
+      "आपके सपने पूरे हों। ! ✨🙏",
+      "नये साल की शुभकामनाएं! ! 🎇🎊",
+      "2027 HENG HENG 🧧💰",
+      "新年快乐 ! 🏮🎆",
+      "Waterfront 2027 ! 🌊🎆"
+    ];
+
+    const DEMO_NAMES = [
+      "Alex", "Maya", "Liam", "Chloe", "Noah", "Zoe", "Ethan", "Aria",
+      "Leo", "Mia", "Kai", "Nora", "Sam", "Iris", "Owen", "Luna",
+      "Ryan", "Jade", "Lucas", "Ruby", "Evan", "Ella", "Finn", "Eva"
+    ];
+
+    const SAMPLE_WISHES = [
+      { id: "sample-1", message: DEFAULT_PRESET_WISH_LINES[0], author: "Amina & Zack", shape: "shape-pink-gradient", createdAt: Date.now() - 100000 },
+      { id: "sample-2", message: DEFAULT_PRESET_WISH_LINES[1], author: "Daniel Lim", shape: "shape-blue-gradient", createdAt: Date.now() - 90000 },
+      { id: "sample-3", message: DEFAULT_PRESET_WISH_LINES[2], author: "Siti Nur", shape: "shape-pink-gradient", createdAt: Date.now() - 80000 },
+      { id: "sample-4", message: DEFAULT_PRESET_WISH_LINES[3], author: "Marcus T.", shape: "shape-blue-gradient", createdAt: Date.now() - 70000 },
+      { id: "sample-5", message: DEFAULT_PRESET_WISH_LINES[4], author: "Chloe Wong", shape: "shape-pink-gradient", createdAt: Date.now() - 60000 },
+      { id: "sample-6", message: DEFAULT_PRESET_WISH_LINES[5], author: "Priya K.", shape: "shape-blue-gradient", createdAt: Date.now() - 50000 },
+      { id: "sample-7", message: DEFAULT_PRESET_WISH_LINES[6], author: "Rohan S.", shape: "shape-pink-gradient", createdAt: Date.now() - 40000 },
+      { id: "sample-8", message: DEFAULT_PRESET_WISH_LINES[7], author: "Kevin & Mei", shape: "shape-blue-gradient", createdAt: Date.now() - 30000 },
+      { id: "sample-9", message: DEFAULT_PRESET_WISH_LINES[8], author: "Wei Jie", shape: "shape-pink-gradient", createdAt: Date.now() - 20000 },
+      { id: "sample-10", message: DEFAULT_PRESET_WISH_LINES[9], author: "Waterfront Crew", shape: "shape-blue-gradient", createdAt: Date.now() - 10000 }
+    ];
+
+    const appState = {
+      wishes: [],
+      presetLines: [...DEFAULT_PRESET_WISH_LINES],
+      savedTemplates: [],
+      enabledFrames: DEFAULT_FRAMES.map(f => f.id),
+      frameScale: 27,
+      burstSize: 6,
+      wishSpeed: 110,
+      allowOverlap: true,
+      overlapGap: 8,
+      phoneCustomFont: '',
+      layoutMode: 'lanes',
+      selectedShape: 'shape-pink-gradient',
+      qrVisible: true,
+      qrConfig: { customUrl: '', imageDataUrl: '' },
+      textTemplate: DEFAULT_TEMPLATE,
+      wishFont: DEFAULT_FONT,
+      fontLocation: { align: 'center', valign: 'middle' },
+      customFrameDataUrl: '',
+      customFrameName: DEFAULT_CUSTOM_FRAME_NAME,
+      itineraryImageDataUrl: '',
+      menuBgImageDataUrl: '',
+      mobileScreen: 'menu',
+      bgVideoObjectUrl: '',
+      bgVideoLabel: '',
+      bgBlurPx: 0,
+      settingsOpen: false,
+      manualViewOverride: false,
+      currentView: 'wall',
+      firebaseReady: false,
+      db: null,
+      auth: null,
+      user: null,
+      fsOps: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'wish-wall-default',
+      broadcast: null
+    };
+
+    /* ============================================================
+       PHONE SUB-NAVIGATION & EVENT ITINERARY SYNC
+       ============================================================ */
+    window.showMobileScreen = function (screen) {
+      appState.mobileScreen = screen;
+      document.getElementById('mobile-menu-screen')?.classList.toggle('hidden', screen !== 'menu');
+      document.getElementById('mobile-itinerary-screen')?.classList.toggle('hidden', screen !== 'itinerary');
+      document.getElementById('mobile-wish-screen')?.classList.toggle('hidden', screen !== 'wish');
+      if (screen === 'wish') window.updateLivePreview();
+      if (screen === 'itinerary') syncItineraryUI();
+      const stage = document.getElementById('mobile-stage');
+      if (stage) stage.scrollTop = 0;
+      refreshIcons();
+    };
+
+    function loadItineraryImage() {
+      try {
+        const saved = localStorage.getItem(ITINERARY_STORAGE_KEY);
+        if (saved) appState.itineraryImageDataUrl = saved;
+      } catch (e) {}
+      syncItineraryUI();
+    }
+
+    function syncItineraryUI() {
+      const hasImg = Boolean(appState.itineraryImageDataUrl);
+      // Phone view elements
+      const imgContainer = document.getElementById('itinerary-image-container');
+      const displayImg = document.getElementById('itinerary-display-img');
+      const placeholder = document.getElementById('itinerary-placeholder');
+      if (imgContainer && displayImg && placeholder) {
+        if (hasImg) {
+          displayImg.src = appState.itineraryImageDataUrl;
+          imgContainer.classList.remove('hidden');
+          placeholder.classList.add('hidden');
+        } else {
+          displayImg.removeAttribute('src');
+          imgContainer.classList.add('hidden');
+          placeholder.classList.remove('hidden');
+        }
+      }
+      // PC settings drawer preview elements
+      const pcWrap = document.getElementById('itinerary-pc-preview-wrap');
+      const pcThumb = document.getElementById('itinerary-pc-thumb');
+      const statusText = document.getElementById('itinerary-status-text');
+      if (pcWrap && pcThumb) {
+        if (hasImg) {
+          pcThumb.src = appState.itineraryImageDataUrl;
+          pcWrap.classList.remove('hidden');
+        } else {
+          pcThumb.removeAttribute('src');
+          pcWrap.classList.add('hidden');
+        }
+      }
+      if (statusText) {
+        statusText.textContent = hasImg
+          ? 'Itinerary image active and synced to phone Event Itinerary screen.'
+          : 'No itinerary image uploaded yet. Upload here to display on the phone Event Itinerary screen.';
+      }
+    }
+
+    window.handleItineraryUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Please select a valid image file', 'error');
+        event.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const dataUrl = String(e.target.result || '');
+        appState.itineraryImageDataUrl = dataUrl;
+        let savedOk = true;
+        try {
+          localStorage.setItem(ITINERARY_STORAGE_KEY, dataUrl);
+        } catch (err) {
+          savedOk = false;
+          showToast('Image is too large to save locally — synced for this session only.', 'error');
+        }
+        syncItineraryUI();
+        if (appState.broadcast) {
+          appState.broadcast.postMessage({ type: 'SYNC_ITINERARY_IMAGE', itineraryImageDataUrl: dataUrl });
+        }
+        if (savedOk) showToast('Event Itinerary image updated & synced!', 'success');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
+    window.resetItineraryImage = function () {
+      appState.itineraryImageDataUrl = '';
+      try { localStorage.removeItem(ITINERARY_STORAGE_KEY); } catch (e) {}
+      syncItineraryUI();
+      if (appState.broadcast) {
+        appState.broadcast.postMessage({ type: 'SYNC_ITINERARY_IMAGE', itineraryImageDataUrl: '' });
+      }
+      showToast('Event Itinerary image removed', 'info');
+    };
+
+    function loadMenuBgImage() {
+      try {
+        const saved = localStorage.getItem(MENU_BG_STORAGE_KEY);
+        if (saved) appState.menuBgImageDataUrl = saved;
+      } catch (e) {}
+      syncMenuBgUI();
+    }
+
+    function syncMenuBgUI() {
+      const hasImg = Boolean(appState.menuBgImageDataUrl);
+      // Phone front menu background layers
+      const bgImg = document.getElementById('mobile-menu-bg-img');
+      const heroCopy = document.getElementById('mobile-menu-hero-copy');
+      if (bgImg) {
+        if (hasImg) {
+          bgImg.src = appState.menuBgImageDataUrl;
+          bgImg.classList.remove('hidden');
+        } else {
+          bgImg.src = 'Gemini_Generated_Image.jpeg';
+          bgImg.classList.remove('hidden');
+        }
+      }
+      if (heroCopy) {
+        heroCopy.classList.toggle('hidden', hasImg);
+      }
+      // PC settings drawer preview elements
+      const pcWrap = document.getElementById('menu-bg-pc-preview-wrap');
+      const pcThumb = document.getElementById('menu-bg-pc-thumb');
+      const statusText = document.getElementById('menu-bg-status-text');
+      if (pcWrap && pcThumb) {
+        if (hasImg) {
+          pcThumb.src = appState.menuBgImageDataUrl;
+          pcWrap.classList.remove('hidden');
+        } else {
+          pcThumb.removeAttribute('src');
+          pcWrap.classList.add('hidden');
+        }
+      }
+      if (statusText) {
+        statusText.textContent = hasImg
+          ? 'Custom menu background image active and synced to the phone front menu.'
+          : 'Using Gemini_Generated_Image.jpeg as the menu background. Upload a custom image here to replace it.';
+      }
+    }
+
+    window.handleMenuBgUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Please select a valid image file', 'error');
+        event.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const dataUrl = String(e.target.result || '');
+        appState.menuBgImageDataUrl = dataUrl;
+        let savedOk = true;
+        try {
+          localStorage.setItem(MENU_BG_STORAGE_KEY, dataUrl);
+        } catch (err) {
+          savedOk = false;
+          showToast('Image is too large to save locally — synced for this session only.', 'error');
+        }
+        syncMenuBgUI();
+        if (appState.broadcast) {
+          appState.broadcast.postMessage({ type: 'SYNC_MENU_BG_IMAGE', menuBgImageDataUrl: dataUrl });
+        }
+        if (savedOk) showToast('Menu background image updated & synced!', 'success');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
+    window.resetMenuBgImage = function () {
+      appState.menuBgImageDataUrl = '';
+      try { localStorage.removeItem(MENU_BG_STORAGE_KEY); } catch (e) {}
+      syncMenuBgUI();
+      if (appState.broadcast) {
+        appState.broadcast.postMessage({ type: 'SYNC_MENU_BG_IMAGE', menuBgImageDataUrl: '' });
+      }
+      showToast('Reverted to default NYE 2027 menu background', 'info');
+    };
+
+    function applyOverlapUI() {
+      const cb = document.getElementById('input-allow-overlap');
+      const slider = document.getElementById('input-overlap-gap');
+      const label = document.getElementById('overlap-gap-val');
+      if (cb) cb.checked = Boolean(appState.allowOverlap);
+      if (slider) {
+        slider.value = String(appState.overlapGap);
+        slider.disabled = !appState.allowOverlap;
+      }
+      if (label) label.textContent = appState.allowOverlap ? `${appState.overlapGap}px` : 'Off';
+    }
+
+    window.updateAllowOverlap = function (checked) {
+      appState.allowOverlap = Boolean(checked);
+      try { localStorage.setItem(ALLOW_OVERLAP_STORAGE_KEY, String(appState.allowOverlap)); } catch (e) {}
+      applyOverlapUI();
+      if (appState.currentView === 'wall' && appState.layoutMode === 'lanes') startLaneEngine();
+    };
+
+    window.updateOverlapGap = function (val) {
+      appState.overlapGap = Math.max(-60, Math.min(24, Number(val) || 8));
+      try { localStorage.setItem(OVERLAP_GAP_STORAGE_KEY, String(appState.overlapGap)); } catch (e) {}
+      applyOverlapUI();
+    };
+
+    function applyBurstSizeUI() {
+      const val = Math.max(2, Math.min(16, Number(appState.burstSize) || 6));
+      const slider = document.getElementById('input-burst-size');
+      const label = document.getElementById('burst-size-val');
+      if (slider && Number(slider.value) !== val) slider.value = String(val);
+      if (label) label.textContent = `${val} / wave`;
+    }
+
+    window.updateBurstSize = function (val) {
+      appState.burstSize = Math.max(2, Math.min(16, Number(val) || 6));
+      try { localStorage.setItem(BURST_SIZE_STORAGE_KEY, String(appState.burstSize)); } catch (e) {}
+      applyBurstSizeUI();
+    };
+
+    function applyWishSpeedUI() {
+      const val = Math.max(20, Math.min(300, Number(appState.wishSpeed) || 110));
+      const slider = document.getElementById('input-wish-speed');
+      const label = document.getElementById('wish-speed-val');
+      if (slider && Number(slider.value) !== val) slider.value = String(val);
+      if (label) label.textContent = `${val} px/s`;
+
+      laneEngine.constantSpeed = val;
+      for (let i = 0; i < laneEngine.items.length; i++) {
+        laneEngine.items[i].baseSpeed = val;
+        laneEngine.items[i].currentSpeed = val;
+      }
+      verticalEngine.speedPxPerSec = val;
+    }
+
+    window.updateWishSpeed = function (val) {
+      appState.wishSpeed = Math.max(20, Math.min(300, Number(val) || 110));
+      try { localStorage.setItem(WISH_SPEED_STORAGE_KEY, String(appState.wishSpeed)); } catch (e) {}
+      applyWishSpeedUI();
+      if (appState.broadcast) {
+        appState.broadcast.postMessage({ type: 'SYNC_WISH_SPEED', wishSpeed: appState.wishSpeed });
+      }
+    };
+
+    function applyFrameScaleToCss() {
+      const pct = Math.max(15, Math.min(150, Number(appState.frameScale) || 27));
+      document.documentElement.style.setProperty('--frame-scale', String(pct / 100));
+      const slider = document.getElementById('input-frame-scale');
+      const label = document.getElementById('frame-scale-val');
+      if (slider && Number(slider.value) !== pct) slider.value = String(pct);
+      if (label) label.textContent = `${pct}%`;
+    }
+
+    window.updateFrameScale = function (val) {
+      appState.frameScale = Math.max(15, Math.min(150, Number(val) || 27));
+      try { localStorage.setItem(FRAME_SCALE_STORAGE_KEY, String(appState.frameScale)); } catch (e) {}
+      applyFrameScaleToCss();
+      if (appState.broadcast) {
+        appState.broadcast.postMessage({ type: 'SYNC_FRAME_SCALE', frameScale: appState.frameScale });
+      }
+      if (appState.currentView === 'wall' && appState.layoutMode === 'lanes') {
+        startLaneEngine();
+      }
+    };
+
+    function updateWishCountBadge() {
+      const countText = document.getElementById('wish-count-text');
+      if (!countText) return;
+      const total = appState.wishes.length;
+      const onScreen = appState.layoutMode === 'grid'
+        ? total
+        : (appState.layoutMode === 'vertical' ? verticalEngine.items.length : laneEngine.items.length);
+      countText.textContent = total !== onScreen
+        ? `${onScreen} on screen • ${total} total`
+        : `${onScreen} on screen (unlimited)`;
+    }
+
+    function applyFontLocationToCss() {
+      const align = appState.fontLocation?.align || 'center';
+      const valign = appState.fontLocation?.valign || 'middle';
+      const justify = valign === 'top' ? 'flex-start' : valign === 'bottom' ? 'flex-end' : 'center';
+      const items = align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
+
+      const root = document.documentElement.style;
+      root.setProperty('--wish-align', align);
+      root.setProperty('--wish-justify', justify);
+      root.setProperty('--wish-items', items);
+
+      const pcAlign = document.getElementById('select-font-align');
+      const pcValign = document.getElementById('select-font-valign');
+      if (pcAlign && pcAlign.value !== align) pcAlign.value = align;
+      if (pcValign && pcValign.value !== valign) pcValign.value = valign;
+    }
+
+    window.updateFontLocation = function (align, valign) {
+      if (align) appState.fontLocation.align = align;
+      if (valign) appState.fontLocation.valign = valign;
+      try { localStorage.setItem(FONT_LOC_STORAGE_KEY, JSON.stringify(appState.fontLocation)); } catch (e) {}
+      applyFontLocationToCss();
+      if (appState.broadcast) appState.broadcast.postMessage({ type: 'SYNC_FONT_LOC', fontLocation: appState.fontLocation });
+      window.updateLivePreview();
+      if (appState.currentView === 'wall') renderWishes(true);
+      showToast('Wish font position updated', 'success');
+    };
+
+    function applyWishFontToCss() {
+      document.documentElement.style.setProperty('--wish-font', appState.wishFont || DEFAULT_FONT);
+      const selectEl = document.getElementById('select-wish-font');
+      if (selectEl && selectEl.value !== appState.wishFont) selectEl.value = appState.wishFont;
+      const phoneFontSel = document.getElementById('phone-font-select');
+      const activePhoneFont = appState.phoneCustomFont || appState.wishFont || DEFAULT_FONT;
+      if (phoneFontSel && phoneFontSel.value !== activePhoneFont) phoneFontSel.value = activePhoneFont;
+    }
+
+    function formatWishWithTemplate(message, author, templateOverride) {
+      const safeMsg = (message || '').trim() || appState.presetLines[0] || DEFAULT_PRESET_WISH_LINES[0];
+      const safeAuthor = (author || '').trim() || 'Anonymous';
+      const tpl = (templateOverride || appState.textTemplate || '').trim();
+      if (!tpl || (!/\{wish\}/i.test(tpl) && !/\{message\}/i.test(tpl))) return safeMsg;
+      return tpl
+        .replace(/\{wish\}/gi, safeMsg)
+        .replace(/\{message\}/gi, safeMsg)
+        .replace(/\{name\}/gi, safeAuthor)
+        .replace(/\{author\}/gi, safeAuthor);
+    }
+
+    function applyShapeDecorations(el, shape) {
+      el.querySelectorAll('.custom-frame-img').forEach(n => n.remove());
+      if (shape === 'shape-custom' && appState.customFrameDataUrl) {
+        const img = document.createElement('img');
+        img.src = appState.customFrameDataUrl;
+        img.alt = appState.customFrameName || 'Custom frame';
+        img.className = 'custom-frame-img';
+        el.prepend(img);
+      }
+    }
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        appState.broadcast = new BroadcastChannel('wish_wall_sync_channel');
+        appState.broadcast.onmessage = (event) => {
+          const payload = event.data || {};
+          if (payload.type === 'SYNC_QR' && payload.qrConfig) {
+            appState.qrConfig = payload.qrConfig; syncQRInputs(); renderQRCode(); return;
+          }
+          if (payload.type === 'SYNC_ITINERARY_IMAGE') {
+            appState.itineraryImageDataUrl = payload.itineraryImageDataUrl || '';
+            syncItineraryUI();
+            return;
+          }
+          if (payload.type === 'SYNC_MENU_BG_IMAGE') {
+            appState.menuBgImageDataUrl = payload.menuBgImageDataUrl || '';
+            syncMenuBgUI();
+            return;
+          }
+          if (payload.type === 'SYNC_TEMPLATE' && typeof payload.template === 'string') {
+            appState.textTemplate = payload.template; syncTemplateUI(); renderSavedTemplatesList(); window.updateLivePreview();
+            if (appState.currentView === 'wall') renderWishes(true); return;
+          }
+          if (payload.type === 'SYNC_SAVED_TEMPLATES' && Array.isArray(payload.savedTemplates)) {
+            appState.savedTemplates = payload.savedTemplates; renderSavedTemplatesList(); window.updateLivePreview(); return;
+          }
+          if (payload.type === 'SYNC_FONT' && typeof payload.font === 'string') {
+            appState.wishFont = payload.font; applyWishFontToCss(); window.updateLivePreview();
+            if (appState.currentView === 'wall') renderWishes(true); return;
+          }
+          if (payload.type === 'SYNC_FONT_LOC' && payload.fontLocation) {
+            appState.fontLocation = payload.fontLocation; applyFontLocationToCss(); window.updateLivePreview();
+            if (appState.currentView === 'wall') renderWishes(true); return;
+          }
+          if (payload.type === 'SYNC_FRAME_SCALE' && typeof payload.frameScale === 'number') {
+            appState.frameScale = payload.frameScale; applyFrameScaleToCss();
+            if (appState.currentView === 'wall' && appState.layoutMode === 'lanes') startLaneEngine(); return;
+          }
+          if (payload.type === 'SYNC_WISH_SPEED' && typeof payload.wishSpeed === 'number') {
+            appState.wishSpeed = payload.wishSpeed; applyWishSpeedUI(); return;
+          }
+          if (payload.type === 'SYNC_FRAME') {
+            appState.customFrameDataUrl = payload.frameDataUrl || '';
+            if (typeof payload.frameName === 'string' && payload.frameName.trim()) appState.customFrameName = payload.frameName.trim();
+            syncFrameUI(); window.updateLivePreview();
+            if (appState.currentView === 'wall') renderWishes(true); return;
+          }
+          if (payload.type === 'SYNC_ENABLED_FRAMES' && Array.isArray(payload.enabledFrames)) {
+            appState.enabledFrames = payload.enabledFrames; syncFrameUI(); window.updateLivePreview(); return;
+          }
+          if (payload.type === 'SYNC_PRESETS' && Array.isArray(payload.presets)) {
+            appState.presetLines = payload.presets; syncPresetSelect(); renderPresetManageList(); window.updateLivePreview(); return;
+          }
+          if (appState.firebaseReady) return;
+          if (payload.type === 'SYNC_WISHES' && Array.isArray(payload.wishes)) {
+            appState.wishes = payload.wishes; onWishesUpdated();
+          } else if (payload.type === 'NEW_WISH' && payload.wish) {
+            appState.wishes.unshift(payload.wish); onWishesUpdated();
+          }
+        };
+      } catch (e) {}
+    }
+
+    function broadcastLocalSync() {
+      if (appState.broadcast) appState.broadcast.postMessage({ type: 'SYNC_WISHES', wishes: appState.wishes });
+    }
+    function broadcastQRSync() {
+      if (appState.broadcast) appState.broadcast.postMessage({ type: 'SYNC_QR', qrConfig: appState.qrConfig });
+    }
+
+    function loadSavedTemplates() {
+      try {
+        const raw = localStorage.getItem(SAVED_TEMPLATES_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        appState.savedTemplates = Array.isArray(parsed)
+          ? parsed.map(t => ({ id: t.id || makeId(), name: t.name || 'Template', content: t.content || DEFAULT_TEMPLATE, font: t.font || DEFAULT_FONT }))
+          : [];
+      } catch (e) { appState.savedTemplates = []; }
+      renderSavedTemplatesList();
+    }
+
+    function saveTemplatesStore() {
+      try { localStorage.setItem(SAVED_TEMPLATES_KEY, JSON.stringify(appState.savedTemplates)); } catch (e) {}
+      if (appState.broadcast) appState.broadcast.postMessage({ type: 'SYNC_SAVED_TEMPLATES', savedTemplates: appState.savedTemplates });
+      renderSavedTemplatesList();
+    }
+
+    function renderSavedTemplatesList() {
+      const container = document.getElementById('saved-templates-list');
+      if (!container) return;
+      container.innerHTML = '';
+      if (!appState.savedTemplates.length) {
+        container.innerHTML = `<p class="text-[10px] text-slate-400">No saved font templates yet.</p>`;
+        return;
+      }
+      appState.savedTemplates.forEach((tpl, idx) => {
+        const isActive = appState.textTemplate === tpl.content && appState.wishFont === tpl.font;
+        const fontLabel = FONT_LABELS[tpl.font] || 'Custom Font';
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] ${isActive ? 'bg-indigo-500/25 border-indigo-400/60' : 'bg-white/5 border-white/10'}`;
+        row.innerHTML = `
+          <button type="button" onclick="applySavedTemplate(${idx})" class="text-left min-w-0 flex-1 text-white/90 hover:text-white">
+            <div class="font-semibold truncate">${escapeHtml(tpl.name)}</div>
+            <div class="text-[9px] text-indigo-200/80 truncate" style="font-family: ${tpl.font};">${escapeHtml(fontLabel)} — ${escapeHtml(tpl.content)}</div>
+          </button>
+          <button type="button" onclick="deleteSavedTemplate(${idx})" class="p-1 rounded-lg text-rose-300 hover:bg-rose-500/25 shrink-0">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        container.appendChild(row);
+      });
+      refreshIcons();
+    }
+
+    window.selectPhoneFont = function (fontVal) {
+      appState.phoneCustomFont = fontVal || DEFAULT_FONT;
+      window.updateLivePreview();
+    };
+
+    window.saveNewFontTemplate = function () {
+      const nameInput = document.getElementById('input-template-name');
+      const tplInput = document.getElementById('input-text-template');
+      const fontSelect = document.getElementById('select-wish-font');
+      const content = (tplInput?.value || '').trim();
+      if (!content) { showToast('Please type a wish template first', 'error'); return; }
+      const font = fontSelect?.value || DEFAULT_FONT;
+      const fontLabel = FONT_LABELS[font] || 'Font';
+      const tplName = (nameInput?.value || '').trim() || `Template ${appState.savedTemplates.length + 1} (${fontLabel})`;
+      appState.savedTemplates.push({ id: makeId(), name: tplName, content, font });
+      appState.textTemplate = content;
+      appState.wishFont = font;
+      appState.phoneCustomFont = font;
+      try { localStorage.setItem(TEMPLATE_STORAGE_KEY, content); localStorage.setItem(FONT_STORAGE_KEY, font); } catch (e) {}
+      applyWishFontToCss();
+      saveTemplatesStore();
+      if (!appState.presetLines.includes(content)) { appState.presetLines.push(content); savePresetsAndSync(); }
+      if (nameInput) nameInput.value = '';
+      window.updateLivePreview();
+      if (appState.currentView === 'wall') renderWishes(true);
+      showToast(`Saved "${tplName}"!`, 'success');
+    };
+
+    window.applySavedTemplate = function (idx) {
+      const tpl = appState.savedTemplates[idx];
+      if (!tpl) return;
+      appState.textTemplate = tpl.content;
+      appState.wishFont = tpl.font || DEFAULT_FONT;
+      appState.phoneCustomFont = tpl.font || DEFAULT_FONT;
+      applyWishFontToCss();
+      syncTemplateUI();
+      renderSavedTemplatesList();
+      window.updateLivePreview();
+      if (appState.currentView === 'wall') renderWishes(true);
+    };
+
+    window.deleteSavedTemplate = function (idx) {
+      appState.savedTemplates.splice(idx, 1);
+      saveTemplatesStore();
+      window.updateLivePreview();
+    };
+
+    function loadPresets() {
+      try {
+        const raw = localStorage.getItem(PRESET_STORAGE_KEY);
+        if (raw !== null) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) appState.presetLines = parsed.map(String).filter(s => s.trim().length > 0);
+        }
+      } catch (e) {}
+      syncPresetSelect();
+      renderPresetManageList();
+    }
+
+    function savePresetsAndSync() {
+      try { localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(appState.presetLines)); } catch (e) {}
+      if (appState.broadcast) appState.broadcast.postMessage({ type: 'SYNC_PRESETS', presets: appState.presetLines });
+      syncPresetSelect();
+      renderPresetManageList();
+      window.updateLivePreview();
+    }
+
+    function syncPresetSelect() {
+      const select = document.getElementById('preset-wish-select');
+      if (!select) return;
+      const prevIdx = parseInt(select.value, 10) || 0;
+      select.innerHTML = '';
+      if (!appState.presetLines.length) {
+        const opt = document.createElement('option');
+        opt.value = '0'; opt.textContent = 'No presets available';
+        select.appendChild(opt); select.disabled = true; return;
+      }
+      select.disabled = false;
+      appState.presetLines.forEach((line, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx); opt.textContent = `${idx + 1}. ${line}`;
+        select.appendChild(opt);
+      });
+      select.value = String(Math.min(prevIdx, appState.presetLines.length - 1));
+    }
+
+    function renderPresetManageList() {
+      const list = document.getElementById('manage-presets-list');
+      const countEl = document.getElementById('preset-count');
+      if (!list) return;
+      if (countEl) countEl.textContent = `${appState.presetLines.length} presets`;
+      list.innerHTML = '';
+      appState.presetLines.forEach((line, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px]';
+        row.innerHTML = `
+          <span class="text-white/90 truncate flex-1">${idx + 1}. ${escapeHtml(line)}</span>
+          <button type="button" onclick="deleteWishPreset(${idx})" class="p-1 rounded-lg text-rose-300 hover:bg-rose-500/25 shrink-0">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        list.appendChild(row);
+      });
+      refreshIcons();
+    }
+
+    window.deleteWishPreset = function (index) {
+      appState.presetLines.splice(index, 1);
+      savePresetsAndSync();
+    };
+
+    window.restoreDefaultPresets = function () {
+      appState.presetLines = [...DEFAULT_PRESET_WISH_LINES];
+      savePresetsAndSync();
+      showToast('Default wish presets restored', 'success');
+    };
+
+    window.sendDemoPresets = async function () {
+      const linesPool = appState.presetLines.length > 0 ? appState.presetLines : DEFAULT_PRESET_WISH_LINES;
+      const activeFrames = [...appState.enabledFrames, ...(appState.customFrameDataUrl ? ['shape-custom'] : [])];
+      const framesPool = activeFrames.length > 0 ? activeFrames : ['shape-pink-gradient', 'shape-blue-gradient'];
+      const now = Date.now();
+      const total = 1000;
+
+      const demoWishes = Array.from({ length: total }, (_, idx) => ({
+        id: makeId(),
+        message: linesPool[Math.floor(Math.random() * linesPool.length)],
+        author: DEMO_NAMES[Math.floor(Math.random() * DEMO_NAMES.length)],
+        shape: framesPool[Math.floor(Math.random() * framesPool.length)],
+        template: DEFAULT_TEMPLATE,
+        font: FONT_POOL[Math.floor(Math.random() * FONT_POOL.length)],
+        createdAt: now - idx
+      }));
+
+      appState.wishes = [...demoWishes, ...appState.wishes];
+      broadcastLocalSync();
+      onWishesUpdated();
+      showToast(`Burst-queued ${total} wishes!`, 'success');
+    };
+
+    window.spamWishes = async function () {
+      const linesPool = appState.presetLines.length > 0 ? appState.presetLines : DEFAULT_PRESET_WISH_LINES;
+      const activeFrames = [...appState.enabledFrames, ...(appState.customFrameDataUrl ? ['shape-custom'] : [])];
+      const framesPool = activeFrames.length > 0 ? activeFrames : ['shape-pink-gradient', 'shape-blue-gradient'];
+      const now = Date.now();
+      const total = 2000;
+
+      const spamBatch = Array.from({ length: total }, (_, idx) => ({
+        id: makeId(),
+        message: linesPool[Math.floor(Math.random() * linesPool.length)],
+        author: DEMO_NAMES[Math.floor(Math.random() * DEMO_NAMES.length)],
+        shape: framesPool[Math.floor(Math.random() * framesPool.length)],
+        template: DEFAULT_TEMPLATE,
+        font: FONT_POOL[Math.floor(Math.random() * FONT_POOL.length)],
+        createdAt: now - idx
+      }));
+
+      appState.wishes = [...spamBatch, ...appState.wishes];
+      broadcastLocalSync();
+      onWishesUpdated();
+      showToast('Spawned 2,000 random wishes!', 'success');
+    };
+
+    function loadTemplateAndFrame() {
+      try {
+        const savedTpl = localStorage.getItem(TEMPLATE_STORAGE_KEY);
+        if (savedTpl) appState.textTemplate = savedTpl;
+        const savedFrame = localStorage.getItem(FRAME_STORAGE_KEY);
+        if (savedFrame) appState.customFrameDataUrl = savedFrame;
+        const savedFrameName = localStorage.getItem(FRAME_NAME_STORAGE_KEY);
+        if (savedFrameName) appState.customFrameName = savedFrameName;
+        const savedScale = localStorage.getItem(FRAME_SCALE_STORAGE_KEY);
+        if (savedScale) appState.frameScale = Math.max(15, Math.min(150, Number(savedScale) || 27));
+        const savedBurst = localStorage.getItem(BURST_SIZE_STORAGE_KEY);
+        if (savedBurst) appState.burstSize = Math.max(2, Math.min(16, Number(savedBurst) || 6));
+        const savedSpeed = localStorage.getItem(WISH_SPEED_STORAGE_KEY);
+        if (savedSpeed !== null) appState.wishSpeed = Math.max(20, Math.min(300, Number(savedSpeed) || 110));
+        const savedOverlap = localStorage.getItem(ALLOW_OVERLAP_STORAGE_KEY);
+        if (savedOverlap !== null) appState.allowOverlap = savedOverlap === 'true';
+        const savedGap = localStorage.getItem(OVERLAP_GAP_STORAGE_KEY);
+        if (savedGap !== null) appState.overlapGap = Math.max(-60, Math.min(24, Number(savedGap) || 8));
+        const savedFont = localStorage.getItem(FONT_STORAGE_KEY);
+        if (savedFont) appState.wishFont = savedFont;
+        const savedLoc = localStorage.getItem(FONT_LOC_STORAGE_KEY);
+        if (savedLoc) {
+          const parsedLoc = JSON.parse(savedLoc);
+          if (parsedLoc && typeof parsedLoc === 'object') {
+            appState.fontLocation = { align: parsedLoc.align || 'center', valign: parsedLoc.valign || 'middle' };
+          }
+        }
+        const savedEnabled = localStorage.getItem(ENABLED_FRAMES_KEY);
+        if (savedEnabled) {
+          const parsed = JSON.parse(savedEnabled);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            appState.enabledFrames = parsed.filter(id => DEFAULT_FRAMES.some(f => f.id === id));
+            if (!appState.enabledFrames.length) appState.enabledFrames = DEFAULT_FRAMES.map(f => f.id);
+          }
+        }
+      } catch (e) {}
+      applyOverlapUI();
+      applyBurstSizeUI();
+      applyWishSpeedUI();
+      applyFrameScaleToCss();
+      applyWishFontToCss();
+      applyFontLocationToCss();
+      syncTemplateUI();
+      syncFrameUI();
+    }
+
+    function saveEnabledFrames() {
+      try { localStorage.setItem(ENABLED_FRAMES_KEY, JSON.stringify(appState.enabledFrames)); } catch (e) {}
+      if (appState.broadcast) appState.broadcast.postMessage({ type: 'SYNC_ENABLED_FRAMES', enabledFrames: appState.enabledFrames });
+    }
+
+    function renderManageFramesList() {
+      const list = document.getElementById('manage-frames-list');
+      const countEl = document.getElementById('frame-count');
+      if (!list) return;
+      const hasCustom = Boolean(appState.customFrameDataUrl);
+      if (countEl) countEl.textContent = `${appState.enabledFrames.length + (hasCustom ? 1 : 0)} active`;
+      list.innerHTML = '';
+      DEFAULT_FRAMES.forEach((f) => {
+        if (!appState.enabledFrames.includes(f.id)) return;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px]';
+        row.innerHTML = `<span class="text-white/90 font-medium truncate">${escapeHtml(f.label)}</span><button type="button" onclick="deleteFrame('${f.id}')" class="p-1 rounded-lg text-rose-300 hover:bg-rose-500/25 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
+        list.appendChild(row);
+      });
+      if (hasCustom) {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-500/20 border border-purple-400/40 text-[11px]';
+        row.innerHTML = `<span class="text-purple-100 font-medium truncate">${escapeHtml(appState.customFrameName || DEFAULT_CUSTOM_FRAME_NAME)}</span><button type="button" onclick="resetCustomFrame()" class="p-1 rounded-lg text-rose-300 hover:bg-rose-500/25 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
+        list.appendChild(row);
+      }
+      refreshIcons();
+    }
+
+    window.deleteFrame = function (frameId) {
+      const totalActive = appState.enabledFrames.length + (appState.customFrameDataUrl ? 1 : 0);
+      if (totalActive <= 1) { showToast('Keep at least 1 frame active', 'error'); return; }
+      appState.enabledFrames = appState.enabledFrames.filter(id => id !== frameId);
+      saveEnabledFrames(); syncFrameUI(); window.updateLivePreview();
+    };
+
+    window.restoreDefaultFrames = function () {
+      appState.enabledFrames = DEFAULT_FRAMES.map(f => f.id);
+      saveEnabledFrames(); syncFrameUI(); window.updateLivePreview();
+    };
+
+    function syncTemplateUI() {
+      const input = document.getElementById('input-text-template');
+      if (input && input.value !== appState.textTemplate) input.value = appState.textTemplate;
+    }
+
+    function syncFrameUI() {
+      const status = document.getElementById('frame-status-text');
+      const customBtn = document.getElementById('btn-custom-frame');
+      const nameInput = document.getElementById('input-frame-name');
+      const hasFrame = Boolean(appState.customFrameDataUrl);
+      if (nameInput && nameInput.value !== appState.customFrameName) nameInput.value = appState.customFrameName || '';
+      if (status) status.textContent = hasFrame ? `Custom frame active: "${appState.customFrameName}"` : 'No custom frame uploaded';
+      if (customBtn) customBtn.textContent = appState.customFrameName || DEFAULT_CUSTOM_FRAME_NAME;
+      document.querySelectorAll('#shape-picker .shape-btn').forEach(btn => {
+        const shapeId = btn.dataset.shape;
+        btn.classList.toggle('hidden', shapeId === 'shape-custom' ? !hasFrame : !appState.enabledFrames.includes(shapeId));
+      });
+      renderManageFramesList();
+    }
+
+    window.updateCustomFrameName = function (val) {
+      appState.customFrameName = (val || '').trim() || DEFAULT_CUSTOM_FRAME_NAME;
+      try { localStorage.setItem(FRAME_NAME_STORAGE_KEY, appState.customFrameName); } catch (e) {}
+      syncFrameUI();
+    };
+
+    window.updateWishFont = function (fontVal) {
+      appState.wishFont = fontVal || DEFAULT_FONT;
+      appState.phoneCustomFont = fontVal || DEFAULT_FONT;
+      applyWishFontToCss(); window.updateLivePreview();
+      if (appState.currentView === 'wall') renderWishes(true);
+    };
+
+    window.updateTemplateText = function (val) {
+      appState.textTemplate = val.trim() ? val : DEFAULT_TEMPLATE;
+      renderSavedTemplatesList(); window.updateLivePreview();
+      if (appState.currentView === 'wall') renderWishes(true);
+    };
+
+    window.resetWordTemplate = function () {
+      appState.textTemplate = DEFAULT_TEMPLATE; appState.wishFont = DEFAULT_FONT; appState.phoneCustomFont = '';
+      appState.fontLocation = { align: 'center', valign: 'middle' };
+      applyWishFontToCss(); applyFontLocationToCss(); syncTemplateUI(); renderSavedTemplatesList();
+      window.updateLivePreview(); renderWishes(true);
+    };
+
+    window.handleFrameUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        appState.customFrameDataUrl = String(e.target.result || '');
+        appState.customFrameName = (document.getElementById('input-frame-name')?.value || '').trim() || file.name.replace(/\.[^/.]+$/, '').slice(0, 24) || DEFAULT_CUSTOM_FRAME_NAME;
+        syncFrameUI(); window.selectShape('shape-custom'); window.updateLivePreview(); renderWishes(true);
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.resetCustomFrame = function () {
+      appState.customFrameDataUrl = ''; appState.customFrameName = DEFAULT_CUSTOM_FRAME_NAME;
+      syncFrameUI(); window.updateLivePreview(); renderWishes(true);
+    };
+
+    function isMobileDevice() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '') || window.innerWidth <= MOBILE_BREAKPOINT;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+      el.className = `${bg} text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl border border-white/15 transition-all duration-300 opacity-0 translate-y-[-10px]`;
+      el.textContent = msg;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-[-10px]'));
+      setTimeout(() => { el.classList.add('opacity-0', 'translate-y-[-10px]'); setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    function refreshIcons() { if (window.lucide) window.lucide.createIcons(); }
+    function getDefaultSubmitUrl() { return `${window.location.href.split('#')[0]}#submit`; }
+    function getActiveQRUrl() { return appState.qrConfig.customUrl || getDefaultSubmitUrl(); }
+
+    function loadQRConfig() {
+      try {
+        const raw = localStorage.getItem(QR_STORAGE_KEY);
+        if (raw) { const p = JSON.parse(raw); appState.qrConfig = { customUrl: p.customUrl || '', imageDataUrl: p.imageDataUrl || '' }; }
+      } catch (e) {}
+      syncQRInputs();
+    }
+
+    function saveQRConfig() {
+      try { localStorage.setItem(QR_STORAGE_KEY, JSON.stringify(appState.qrConfig)); } catch (e) {}
+      broadcastQRSync();
+    }
+
+    function syncQRInputs() {
+      const input = document.getElementById('input-qr-url');
+      if (input) input.value = appState.qrConfig.customUrl || '';
+    }
+
+    function renderQRCode() {
+      const qrBox = document.getElementById('qrcode-box');
+      if (!qrBox) return;
+      qrBox.innerHTML = '';
+      if (appState.qrConfig.imageDataUrl) {
+        const img = document.createElement('img');
+        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[36px] h-[36px] object-contain rounded';
+        qrBox.appendChild(img); return;
+      }
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, { text: getActiveQRUrl(), width: 36, height: 36, colorDark: "#0f172a", colorLight: "#ffffff" });
+      }
+    }
+
+    window.applyCustomQRUrl = function () {
+      const raw = document.getElementById('input-qr-url')?.value.trim() || '';
+      appState.qrConfig = { customUrl: raw, imageDataUrl: '' };
+      saveQRConfig(); syncQRInputs(); renderQRCode();
+    };
+    window.handleQRUpload = function (e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => { appState.qrConfig = { customUrl: appState.qrConfig.customUrl, imageDataUrl: String(ev.target.result || '') }; saveQRConfig(); renderQRCode(); };
+      r.readAsDataURL(file);
+    };
+    window.resetQRCode = function () { appState.qrConfig = { customUrl: '', imageDataUrl: '' }; saveQRConfig(); renderQRCode(); };
+    window.copySubmitLink = function () { navigator.clipboard?.writeText(getActiveQRUrl()).catch(() => {}); showToast('Sharing link copied!', 'success'); };
+
+    window.switchView = function (view, isManual = false) {
+      if (isManual) appState.manualViewOverride = true;
+      appState.currentView = view;
+      document.getElementById('view-wall').classList.toggle('hidden', view !== 'wall');
+      document.getElementById('view-submit').classList.toggle('hidden', view !== 'submit');
+      if (view === 'submit') {
+        stopLaneEngine();
+        stopVerticalEngine();
+        window.showMobileScreen('menu');
+      } else {
+        renderWishes(true);
+      }
+      refreshIcons();
+    };
+
+    function applyAutoRoute() {
+      if (window.location.hash === '#submit' || isMobileDevice()) window.switchView('submit', false);
+      else window.switchView('wall', false);
+    }
+
+    window.toggleQRCard = function () {
+      appState.qrVisible = !appState.qrVisible;
+      document.getElementById('qr-card').classList.toggle('hidden', !appState.qrVisible);
+    };
+
+    window.toggleSettingsDrawer = function () {
+      appState.settingsOpen = !appState.settingsOpen;
+      document.getElementById('settings-drawer').classList.toggle('hidden', !appState.settingsOpen);
+      if (appState.settingsOpen) {
+        renderPresetManageList();
+        renderManageList();
+        applyBurstSizeUI();
+        applyOverlapUI();
+        applyWishSpeedUI();
+        syncItineraryUI();
+        syncMenuBgUI();
+      }
+    };
+
+    window.toggleFullscreen = function () {
+      const wrapper = document.getElementById('wall-stage-wrapper');
+      wrapper.classList.toggle('is-fullscreen');
+      if (wrapper.classList.contains('is-fullscreen') && wrapper.requestFullscreen) wrapper.requestFullscreen().catch(() => {});
+      else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    };
+
+    function syncFullscreenState() {
+      const wrapper = document.getElementById('wall-stage-wrapper');
+      if (!wrapper) return;
+      const inNativeFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!inNativeFullscreen) {
+        wrapper.classList.remove('is-fullscreen');
+      }
+    }
+
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+
+    function syncLayoutButtons() {
+      const layoutLabel = document.getElementById('layout-mode-label');
+      const verticalBtn = document.getElementById('btn-toggle-vertical');
+      const verticalLabel = document.getElementById('vertical-mode-label');
+      if (layoutLabel) {
+        layoutLabel.textContent = appState.layoutMode === 'grid' ? 'Floating Lanes' : 'Grid View';
+      }
+      if (verticalBtn) {
+        const isVert = appState.layoutMode === 'vertical';
+        verticalBtn.classList.toggle('bg-indigo-500/50', isVert);
+        verticalBtn.classList.toggle('border-indigo-300/60', isVert);
+        verticalBtn.classList.toggle('bg-white/15', !isVert);
+        verticalBtn.classList.toggle('border-white/20', !isVert);
+      }
+      if (verticalLabel) {
+        verticalLabel.textContent = appState.layoutMode === 'vertical' ? 'Floating Lanes' : 'Rise Mode';
+      }
+      document.getElementById('wishes-lanes-container')?.classList.toggle('hidden', appState.layoutMode !== 'lanes');
+      document.getElementById('wishes-vertical-container')?.classList.toggle('hidden', appState.layoutMode !== 'vertical');
+      document.getElementById('wishes-grid-container')?.classList.toggle('hidden', appState.layoutMode !== 'grid');
+    }
+
+    window.toggleLayoutMode = function () {
+      appState.layoutMode = appState.layoutMode === 'grid' ? 'lanes' : 'grid';
+      syncLayoutButtons();
+      renderWishes(true);
+    };
+
+    window.toggleVerticalMode = function () {
+      appState.layoutMode = appState.layoutMode === 'vertical' ? 'lanes' : 'vertical';
+      syncLayoutButtons();
+      renderWishes(true);
+    };
+
+    window.updateWallTitle = function (val) { document.getElementById('wall-title-display').textContent = val || 'Wishes & Memories'; };
+
+    function initBgVideoLoopGuard() {
+      const video = document.getElementById('wall-bg-video');
+      if (!video) return;
+      video.loop = true;
+      video.addEventListener('ended', () => { video.currentTime = 0; video.play().catch(() => {}); });
+    }
+
+    function setBgVideoSource(src, label) {
+      const video = document.getElementById('wall-bg-video');
+      const bgLayer = document.getElementById('wall-bg-layer');
+      if (!video) return;
+      if (bgLayer) { bgLayer.className = ''; bgLayer.style.backgroundImage = 'none'; }
+      video.loop = true; video.muted = true; video.src = src; video.classList.remove('hidden');
+      video.style.filter = `blur(${appState.bgBlurPx}px)`; video.load(); video.play().catch(() => {});
+      document.getElementById('bg-video-status').textContent = `Looping MP4: ${label}`;
+    }
+
+    window.handleBgVideoUpload = function (event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const objectUrl = URL.createObjectURL(file);
+      appState.bgVideoObjectUrl = objectUrl;
+      setBgVideoSource(objectUrl, file.name);
+    };
+
+    window.clearBgVideo = function () {
+      const video = document.getElementById('wall-bg-video');
+      if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.classList.add('hidden'); }
+      document.getElementById('bg-video-status').textContent = 'No MP4 background active';
+    };
+
+    window.updateDimmer = function (val) {
+      document.getElementById('dimmer-val').textContent = `${val}%`;
+      document.getElementById('wall-bg-overlay').style.backgroundColor = `rgba(10, 15, 30, ${val / 100})`;
+    };
+
+    window.updateBlur = function (val) {
+      appState.bgBlurPx = Number(val) || 0;
+      document.getElementById('blur-val').textContent = `${appState.bgBlurPx}px`;
+      const filterVal = `blur(${appState.bgBlurPx}px)`;
+      document.getElementById('wall-bg-layer').style.filter = filterVal;
+      const video = document.getElementById('wall-bg-video');
+      if (video) video.style.filter = filterVal;
+    };
+
+    window.selectShape = function (shapeClass) {
+      appState.selectedShape = shapeClass;
+      document.querySelectorAll('.shape-btn').forEach(btn => btn.classList.toggle('is-active', btn.dataset.shape === shapeClass));
+      window.updateLivePreview();
+    };
+
+    function getSelectedPresetLine() {
+      if (!appState.presetLines.length) return DEFAULT_PRESET_WISH_LINES[0];
+      const select = document.getElementById('preset-wish-select');
+      const idx = select ? parseInt(select.value, 10) : 0;
+      return appState.presetLines[idx] || appState.presetLines[0];
+    }
+
+    window.updateLivePreview = function () {
+      const author = document.getElementById('wish-author-input')?.value || '';
+      const msg = getSelectedPresetLine();
+      const activeFont = appState.phoneCustomFont || appState.wishFont || DEFAULT_FONT;
+      const bubble = document.getElementById('preview-bubble');
+      if (!bubble) return;
+      bubble.className = `wish-bubble ${appState.selectedShape}`;
+      bubble.style.fontFamily = activeFont;
+      applyShapeDecorations(bubble, appState.selectedShape);
+      document.getElementById('preview-message').textContent = formatWishWithTemplate(msg, author, appState.textTemplate);
+      document.getElementById('preview-author').textContent = author ? `— ${author}` : '— Anonymous';
+    };
+
+    function createBubbleElement(wish) {
+      const shape = wish.shape === 'shape-custom' && appState.customFrameDataUrl
+        ? 'shape-custom'
+        : (wish.shape === 'shape-blue-gradient' ? 'shape-blue-gradient' : 'shape-pink-gradient');
+      const div = document.createElement('div');
+      div.className = `wish-bubble ${shape}`;
+      div.style.fontFamily = wish.font || appState.wishFont || DEFAULT_FONT;
+
+      const textGroup = document.createElement('div');
+      textGroup.className = 'wish-text-group';
+
+      const msgEl = document.createElement('p');
+      msgEl.className = 'bubble-msg';
+      msgEl.textContent = formatWishWithTemplate(wish.message, wish.author, wish.template);
+
+      const authorEl = document.createElement('span');
+      authorEl.className = 'bubble-author';
+      authorEl.textContent = wish.author ? `— ${wish.author}` : '— Anonymous';
+
+      textGroup.appendChild(msgEl);
+      textGroup.appendChild(authorEl);
+      div.appendChild(textGroup);
+      applyShapeDecorations(div, shape);
+      return div;
+    }
+
+    /* ============================================================
+       FAST BURST / OVERLAPPING LANE ENGINE (UP TO 2000, NO BLOCKERS)
+       ============================================================ */
+    const laneEngine = {
+      rafId: null,
+      lastTime: 0,
+      items: [],
+      pendingQueue: [],
+      lastBurstTime: 0,
+      burstIntervalMs: 260,
+      nextBurstDelay: 260 + Math.random() * 290,
+      laneCursor: 0,
+      laneGap: 30,
+      constantSpeed: 109.8,
+      zCounter: 25,
+      maxOnScreen: 2000
+    };
+
+    function getActiveSpacingGap() {
+      return appState.allowOverlap
+        ? Math.max(Math.round(appState.overlapGap * 0.5), 30)
+        : 30;
+    }
+
+    function getActiveLaneCount(containerHeight) {
+      return 4;
+    }
+
+    function stopLaneEngine() {
+      if (laneEngine.rafId) {
+        cancelAnimationFrame(laneEngine.rafId);
+        laneEngine.rafId = null;
+      }
+      laneEngine.items = [];
+      laneEngine.pendingQueue = [];
+      laneEngine.laneCursor = 0;
+    }
+
+    function spawnSingleWish(wish, container, lane, startX, jitterPct = 0) {
+      const containerHeight = container.clientHeight || 80;
+      const numLanes = getActiveLaneCount(containerHeight);
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'lane-item';
+      wrapper.dataset.wishId = wish.id;
+      wrapper.style.zIndex = String(25 + (laneEngine.zCounter++ % 20));
+
+      const bubble = createBubbleElement(wish);
+      wrapper.appendChild(bubble);
+      wrapper.style.transform = `translate3d(${startX}px, -50%, 0)`;
+      container.appendChild(wrapper);
+
+      const rect = bubble.getBoundingClientRect();
+      const width = Math.max(40, Math.ceil(rect.width || 110));
+      const height = Math.max(20, Math.ceil(rect.height || 36));
+      wrapper.style.width = `${width}px`;
+
+      const laneHeightPct = numLanes > 1 ? 12 + (lane / (numLanes - 1)) * 76 : 50;
+      const spread = 24;
+      const topPct = Math.max(12, Math.min(88, laneHeightPct + jitterPct * (spread / 20)));
+      wrapper.style.top = `${topPct.toFixed(1)}%`;
+
+      const baseSpeed = laneEngine.constantSpeed;
+      const item = {
+        id: wish.id,
+        el: wrapper,
+        x: startX,
+        width,
+        height,
+        baseSpeed,
+        currentSpeed: baseSpeed,
+        lane,
+        topPct,
+        paused: false
+      };
+      wrapper.addEventListener('mouseenter', () => { item.paused = true; });
+      wrapper.addEventListener('mouseleave', () => { item.paused = false; });
+
+      laneEngine.items.push(item);
+      return item;
+    }
+
+    function spawnBurstBatch(now, container, numLanes, batchCount = null) {
+      if (!laneEngine.pendingQueue.length) return 0;
+
+      const availableSlots = Math.max(0, laneEngine.maxOnScreen - laneEngine.items.length);
+      if (availableSlots <= 0) return 0;
+
+      const stageWidth = container.clientWidth || 1000;
+      const desired = batchCount ?? (Math.floor(Math.random() * 3) + 2);
+      const count = Math.min(desired, laneEngine.pendingQueue.length, availableSlots);
+
+      const availableLanes = Array.from({ length: numLanes }, (_, l) => l);
+      for (let i = availableLanes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [availableLanes[i], availableLanes[j]] = [availableLanes[j], availableLanes[i]];
+      }
+
+      let spawned = 0;
+      for (let i = 0; i < count; i++) {
+        const wish = laneEngine.pendingQueue.shift();
+        if (!wish) break;
+
+        const lane = availableLanes[i % availableLanes.length];
+        const startX = stageWidth + 10 + Math.random() * 25;
+        const jitterPct = (Math.random() - 0.5) * 18;
+        spawnSingleWish(wish, container, lane, startX, jitterPct);
+        spawned++;
+      }
+
+      if (spawned > 0) {
+        laneEngine.laneCursor = (laneEngine.laneCursor + spawned) % numLanes;
+        laneEngine.lastBurstTime = now;
+        laneEngine.nextBurstDelay = 260 + Math.random() * 290;
+        updateWishCountBadge();
+      }
+      return spawned;
+    }
+
+    function syncLanesWithWishes() {
+      const container = document.getElementById('wishes-lanes-container');
+      if (!container || appState.currentView !== 'wall' || appState.layoutMode !== 'lanes') return;
+
+      const containerHeight = container.clientHeight || 80;
+      const numLanes = getActiveLaneCount(containerHeight);
+      const activeIds = new Set(appState.wishes.map(w => w.id));
+
+      for (let i = laneEngine.items.length - 1; i >= 0; i--) {
+        const item = laneEngine.items[i];
+        if (!activeIds.has(item.id)) {
+          item.el.remove();
+          laneEngine.items.splice(i, 1);
+        }
+      }
+
+      const trackedIds = new Set([
+        ...laneEngine.items.map(it => it.id),
+        ...laneEngine.pendingQueue.map(w => w.id)
+      ]);
+
+      const newlyAdded = [];
+      for (let i = appState.wishes.length - 1; i >= 0; i--) {
+        const wish = appState.wishes[i];
+        if (!trackedIds.has(wish.id)) {
+          newlyAdded.push(wish);
+          trackedIds.add(wish.id);
+        }
+      }
+
+      if (newlyAdded.length > 0) {
+        laneEngine.pendingQueue.push(...newlyAdded);
+        const burstNow = Math.min(newlyAdded.length, 4);
+        spawnBurstBatch(performance.now(), container, numLanes, burstNow);
+      }
+
+      updateWishCountBadge();
+      if ((laneEngine.items.length > 0 || laneEngine.pendingQueue.length > 0) && !laneEngine.rafId) {
+        laneEngine.lastTime = performance.now();
+        laneEngine.rafId = requestAnimationFrame(tickLanes);
+      }
+    }
+
+    function startLaneEngine() {
+      stopLaneEngine();
+      const container = document.getElementById('wishes-lanes-container');
+      if (!container || appState.currentView !== 'wall' || appState.layoutMode !== 'lanes') {
+        updateWishCountBadge();
+        return;
+      }
+
+      container.innerHTML = '';
+      const containerHeight = container.clientHeight || 80;
+      const numLanes = getActiveLaneCount(containerHeight);
+      const stageWidth = container.clientWidth || 1000;
+      const gap = getActiveSpacingGap();
+
+      const initialCount = Math.min(appState.wishes.length, Math.max(numLanes * 10, 32));
+      const perLane = Math.max(1, Math.ceil(initialCount / numLanes));
+      const laneOffsets = Array.from({ length: numLanes }, (_, l) => (l * (stageWidth / Math.max(1, numLanes))) * 0.15 + Math.random() * 18);
+
+      for (let i = 0; i < initialCount; i++) {
+        const wish = appState.wishes[i];
+        const lane = i % numLanes;
+        const slotIndex = Math.floor(i / numLanes);
+        const distributedX = (slotIndex / perLane) * stageWidth;
+        const startX = Math.max(distributedX, laneOffsets[lane] - gap * 0.2);
+        const jitterPct = (Math.random() - 0.5) * 44;
+        const item = spawnSingleWish(wish, container, lane, startX, jitterPct);
+        laneOffsets[lane] = startX + item.width + gap + Math.random() * 30;
+      }
+
+      if (appState.wishes.length > initialCount) {
+        laneEngine.pendingQueue = appState.wishes.slice(initialCount);
+      }
+
+      updateWishCountBadge();
+      const now = performance.now();
+      laneEngine.lastTime = now;
+      laneEngine.lastBurstTime = now;
+      laneEngine.nextBurstDelay = 260 + Math.random() * 290;
+      laneEngine.rafId = requestAnimationFrame(tickLanes);
+    }
+
+    function removeWishById(id) {
+      appState.wishes = appState.wishes.filter(w => w.id !== id);
+      updateWishCountBadge();
+      if (appState.settingsOpen) renderManageList();
+      if (!appState.firebaseReady || !appState.user || !appState.fsOps) broadcastLocalSync();
+    }
+
+    function tickLanes(now) {
+      const dt = Math.min((now - laneEngine.lastTime) / 1000, 0.05);
+      laneEngine.lastTime = now;
+
+      const container = document.getElementById('wishes-lanes-container');
+      if (!container || appState.currentView !== 'wall' || appState.layoutMode !== 'lanes') {
+        stopLaneEngine();
+        return;
+      }
+
+      const containerHeight = container.clientHeight || 80;
+      const numLanes = getActiveLaneCount(containerHeight);
+
+      if (laneEngine.pendingQueue.length > 0 && laneEngine.items.length < laneEngine.maxOnScreen && now - laneEngine.lastBurstTime >= laneEngine.nextBurstDelay) {
+        const randomBatch = Math.floor(Math.random() * 3) + 2;
+        spawnBurstBatch(now, container, numLanes, randomBatch);
+      }
+
+      const toDeleteIds = [];
+
+      for (let i = 0; i < laneEngine.items.length; i++) {
+        const item = laneEngine.items[i];
+        if (!item.paused) {
+          item.x -= item.currentSpeed * dt;
+        }
+        item.el.style.transform = `translate3d(${item.x}px, -50%, 0)`;
+        if (item.x + item.width < 0) toDeleteIds.push(item.id);
+      }
+
+      if (toDeleteIds.length > 0) {
+        const delSet = new Set(toDeleteIds);
+        for (let i = laneEngine.items.length - 1; i >= 0; i--) {
+          if (delSet.has(laneEngine.items[i].id)) {
+            laneEngine.items[i].el.remove();
+            laneEngine.items.splice(i, 1);
+          }
+        }
+        toDeleteIds.forEach(id => removeWishById(id));
+      }
+
+      laneEngine.rafId = requestAnimationFrame(tickLanes);
+    }
+
+    /* ============================================================
+       BOTTOM-TO-TOP VERTICAL ENGINE (CONSTANT SPEED)
+       ============================================================ */
+    const verticalEngine = {
+      rafId: null,
+      lastTime: 0,
+      items: [],
+      pendingQueue: [],
+      lastBurstTime: 0,
+      burstIntervalMs: 260,
+      colCursor: 0,
+      speedPxPerSec: 30,
+      rowGap: 3,
+      zCounter: 25
+    };
+
+    function stopVerticalEngine() {
+      if (verticalEngine.rafId) {
+        cancelAnimationFrame(verticalEngine.rafId);
+        verticalEngine.rafId = null;
+      }
+      verticalEngine.items = [];
+      verticalEngine.pendingQueue = [];
+      verticalEngine.colCursor = 0;
+    }
+
+    function getVerticalColumnCount(stageWidth) {
+      return Math.max(4, Math.min(24, Math.floor(stageWidth / 95)));
+    }
+
+    function getColBottomEdge(col) {
+      let maxBottom = -Infinity;
+      for (let i = 0; i < verticalEngine.items.length; i++) {
+        const item = verticalEngine.items[i];
+        if (item.col === col) {
+          const bottom = item.y + item.height;
+          if (bottom > maxBottom) maxBottom = bottom;
+        }
+      }
+      return maxBottom;
+    }
+
+    function spawnVerticalWish(wish, container, col, startY, numCols) {
+      const stageWidth = container.clientWidth || 1000;
+      const colWidth = stageWidth / Math.max(1, numCols);
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'vertical-item';
+      wrapper.dataset.wishId = wish.id;
+      wrapper.style.zIndex = String(25 + (verticalEngine.zCounter++ % 20));
+
+      const bubble = createBubbleElement(wish);
+      wrapper.appendChild(bubble);
+      wrapper.style.transform = `translate3d(0px, ${startY}px, 0)`;
+      container.appendChild(wrapper);
+
+      const rect = bubble.getBoundingClientRect();
+      const width = Math.max(40, Math.ceil(rect.width || 110));
+      const height = Math.max(20, Math.ceil(rect.height || 36));
+      wrapper.style.width = `${width}px`;
+      wrapper.style.height = `${height}px`;
+
+      const centerOffset = (colWidth - width) * 0.5;
+      const x = Math.max(4, Math.min(stageWidth - width - 4, col * colWidth + centerOffset));
+      wrapper.style.transform = `translate3d(${x}px, ${startY}px, 0)`;
+
+      const item = {
+        id: wish.id,
+        el: wrapper,
+        x,
+        y: startY,
+        width,
+        height,
+        col,
+        paused: false
+      };
+      wrapper.addEventListener('mouseenter', () => { item.paused = true; });
+      wrapper.addEventListener('mouseleave', () => { item.paused = false; });
+
+      verticalEngine.items.push(item);
+      return item;
+    }
+
+    function spawnVerticalBatch(now, container, numCols, batchCount = null) {
+      if (!verticalEngine.pendingQueue.length) return 0;
+
+      const stageHeight = container.clientHeight || 200;
+      const desired = batchCount ?? Math.max(numCols, appState.burstSize || 6);
+      const count = Math.min(desired, verticalEngine.pendingQueue.length);
+
+      let spawned = 0;
+      for (let i = 0; i < count; i++) {
+        const wish = verticalEngine.pendingQueue.shift();
+        if (!wish) break;
+
+        const col = (verticalEngine.colCursor + i) % numCols;
+        const bottomEdge = getColBottomEdge(col);
+        const startY = bottomEdge === -Infinity
+          ? stageHeight + verticalEngine.rowGap
+          : Math.max(stageHeight + verticalEngine.rowGap, bottomEdge + verticalEngine.rowGap);
+
+        spawnVerticalWish(wish, container, col, startY, numCols);
+        spawned++;
+      }
+
+      if (spawned > 0) {
+        verticalEngine.colCursor = (verticalEngine.colCursor + spawned) % numCols;
+        verticalEngine.lastBurstTime = now;
+        updateWishCountBadge();
+      }
+      return spawned;
+    }
+
+    function syncVerticalWithWishes() {
+      const container = document.getElementById('wishes-vertical-container');
+      if (!container || appState.currentView !== 'wall' || appState.layoutMode !== 'vertical') return;
+
+      const stageWidth = container.clientWidth || 1000;
+      const numCols = getVerticalColumnCount(stageWidth);
+      const activeIds = new Set(appState.wishes.map(w => w.id));
+
+      for (let i = verticalEngine.items.length - 1; i >= 0; i--) {
+        const item = verticalEngine.items[i];
+        if (!activeIds.has(item.id)) {
+          item.el.remove();
+          verticalEngine.items.splice(i, 1);
+        }
+      }
+
+      const trackedIds = new Set([
+        ...verticalEngine.items.map(it => it.id),
+        ...verticalEngine.pendingQueue.map(w => w.id)
+      ]);
+
+      const newlyAdded = [];
+      for (let i = appState.wishes.length - 1; i >= 0; i--) {
+        const wish = appState.wishes[i];
+        if (!trackedIds.has(wish.id)) {
+          newlyAdded.push(wish);
+          trackedIds.add(wish.id);
+        }
+      }
+
+      if (newlyAdded.length > 0) {
+        verticalEngine.pendingQueue.push(...newlyAdded);
+        spawnVerticalBatch(performance.now(), container, numCols, Math.min(newlyAdded.length, numCols));
+      }
+
+      updateWishCountBadge();
+      if ((verticalEngine.items.length > 0 || verticalEngine.pendingQueue.length > 0) && !verticalEngine.rafId) {
+        verticalEngine.lastTime = performance.now();
+        verticalEngine.rafId = requestAnimationFrame(tickVertical);
+      }
+    }
+
+    function startVerticalEngine() {
+      stopVerticalEngine();
+      const container = document.getElementById('wishes-vertical-container');
+      if (!container || appState.currentView !== 'wall' || appState.layoutMode !== 'vertical') {
+        updateWishCountBadge();
+        return;
+      }
+
+      container.innerHTML = '';
+      const stageWidth = container.clientWidth || 1000;
+      const stageHeight = container.clientHeight || 200;
+      const numCols = getVerticalColumnCount(stageWidth);
+
+      const initialCount = Math.min(appState.wishes.length, Math.max(numCols * 6, 48));
+      const colOffsets = Array.from({ length: numCols }, (_, c) => 4 + (c % 3) * 14);
+
+      for (let i = 0; i < initialCount; i++) {
+        const wish = appState.wishes[i];
+        const col = i % numCols;
+        const startY = colOffsets[col];
+        const item = spawnVerticalWish(wish, container, col, startY, numCols);
+        colOffsets[col] = startY + item.height + verticalEngine.rowGap;
+      }
+
+      if (appState.wishes.length > initialCount) {
+        verticalEngine.pendingQueue = appState.wishes.slice(initialCount);
+      }
+
+      updateWishCountBadge();
+      const now = performance.now();
+      verticalEngine.lastTime = now;
+      verticalEngine.lastBurstTime = now;
+      verticalEngine.rafId = requestAnimationFrame(tickVertical);
+    }
+
+    function tickVertical(now) {
+      const dt = Math.min((now - verticalEngine.lastTime) / 1000, 0.05);
+      verticalEngine.lastTime = now;
+
+      const container = document.getElementById('wishes-vertical-container');
+      if (!container || appState.currentView !== 'wall' || appState.layoutMode !== 'vertical') {
+        stopVerticalEngine();
+        return;
+      }
+
+      const stageWidth = container.clientWidth || 1000;
+      const numCols = getVerticalColumnCount(stageWidth);
+
+      if (verticalEngine.pendingQueue.length > 0 && now - verticalEngine.lastBurstTime >= verticalEngine.burstIntervalMs) {
+        spawnVerticalBatch(now, container, numCols);
+      }
+
+      const dy = verticalEngine.speedPxPerSec * dt;
+      const toDeleteIds = [];
+
+      for (let i = 0; i < verticalEngine.items.length; i++) {
+        const item = verticalEngine.items[i];
+        if (!item.paused) {
+          item.y -= dy;
+        }
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+        if (item.y + item.height < 0) {
+          toDeleteIds.push(item.id);
+        }
+      }
+
+      if (toDeleteIds.length > 0) {
+        const delSet = new Set(toDeleteIds);
+        for (let i = verticalEngine.items.length - 1; i >= 0; i--) {
+          if (delSet.has(verticalEngine.items[i].id)) {
+            verticalEngine.items[i].el.remove();
+            verticalEngine.items.splice(i, 1);
+          }
+        }
+        toDeleteIds.forEach(id => removeWishById(id));
+      }
+
+      verticalEngine.rafId = requestAnimationFrame(tickVertical);
+    }
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!appState.manualViewOverride) {
+          const target = isMobileDevice() ? 'submit' : 'wall';
+          if (target !== appState.currentView) { window.switchView(target, false); return; }
+        }
+        if (appState.currentView === 'wall') {
+          if (appState.layoutMode === 'lanes') startLaneEngine();
+          else if (appState.layoutMode === 'vertical') startVerticalEngine();
+        }
+      }, 250);
+    });
+
+    function renderWishes(forceRebuild = false) {
+      const gridInner = document.getElementById('wishes-grid-inner');
+      if (appState.layoutMode === 'grid') {
+        stopLaneEngine();
+        stopVerticalEngine();
+        gridInner.innerHTML = '';
+        appState.wishes.forEach(wish => gridInner.appendChild(createBubbleElement(wish)));
+        updateWishCountBadge();
+      } else if (appState.layoutMode === 'vertical') {
+        stopLaneEngine();
+        if (forceRebuild || verticalEngine.items.length === 0) startVerticalEngine();
+        else syncVerticalWithWishes();
+      } else {
+        stopVerticalEngine();
+        if (forceRebuild || laneEngine.items.length === 0) startLaneEngine();
+        else syncLanesWithWishes();
+      }
+    }
+
+    function renderManageList() {
+      const list = document.getElementById('manage-wishes-list');
+      const count = document.getElementById('manage-count');
+      if (!list) return;
+      count.textContent = `${appState.wishes.length} total`;
+      list.innerHTML = '';
+      appState.wishes.slice(0, 100).forEach((w) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start justify-between gap-2 p-2 rounded-xl bg-white/5 border border-white/10 text-[11px]';
+        row.innerHTML = `<div class="min-w-0 flex-1"><p class="text-white/95 font-medium truncate">${escapeHtml(w.message)}</p><p class="text-slate-400 text-[10px]">${escapeHtml(w.author || 'Anonymous')}</p></div><button onclick="deleteSingleWish('${w.id}')" class="p-1 rounded-lg text-rose-300 hover:bg-rose-500/25 shrink-0"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>`;
+        list.appendChild(row);
+      });
+      refreshIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function makeId() {
+      return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `wish-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function onWishesUpdated() {
+      if (appState.currentView === 'wall') renderWishes();
+      if (appState.settingsOpen) renderManageList();
+    }
+
+    window.submitWish = async function (event) {
+      event.preventDefault();
+      const authorInput = document.getElementById('wish-author-input');
+      const newWish = {
+        id: makeId(),
+        message: getSelectedPresetLine(),
+        author: authorInput.value.trim() || 'Anonymous',
+        shape: appState.selectedShape,
+        template: appState.textTemplate || DEFAULT_TEMPLATE,
+        font: appState.phoneCustomFont || appState.wishFont || DEFAULT_FONT,
+        createdAt: Date.now()
+      };
+      appState.wishes.unshift(newWish);
+      broadcastLocalSync();
+      onWishesUpdated();
+      authorInput.value = '';
+      window.updateLivePreview();
+      showToast('Your wish is now live on the wall! ✨', 'success');
+    };
+
+    window.deleteSingleWish = function (id) {
+      appState.wishes = appState.wishes.filter(w => w.id !== id);
+      broadcastLocalSync();
+      onWishesUpdated();
+    };
+
+    window.seedSampleWishes = function (forceToast = false) {
+      appState.wishes = [...SAMPLE_WISHES.map(w => ({ ...w, id: makeId(), createdAt: Date.now() })), ...appState.wishes];
+      broadcastLocalSync();
+      onWishesUpdated();
+      if (forceToast) showToast('Sample wishes added!', 'success');
+    };
+
+    window.clearAllWishes = function () {
+      appState.wishes = [];
+      broadcastLocalSync();
+      onWishesUpdated();
+      showToast('All wishes cleared', 'info');
+    };
+
+    function initLocalFallback() {
+      const badge = document.getElementById('sync-badge');
+      if (badge) badge.textContent = 'Local Sync';
+      appState.wishes = [...SAMPLE_WISHES];
+      onWishesUpdated();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshIcons();
+      initBgVideoLoopGuard();
+      loadQRConfig();
+      loadPresets();
+      loadTemplateAndFrame();
+      loadSavedTemplates();
+      loadItineraryImage();
+      loadMenuBgImage();
+      renderQRCode();
+      applyAutoRoute();
+      window.updateLivePreview();
+      initLocalFallback();
+    });
+  </script>
+</body>
+</html>
